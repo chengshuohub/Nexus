@@ -1,0 +1,208 @@
+"""Shared application behavior for persistent VPS data providers."""
+
+import time
+import unicodedata
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from backend.app.db import DuplicateServerError
+from backend.app.providers.base import ServerStore, StoredMonitoringSample, VpsProvider
+from backend.app.providers.history import HISTORY_RANGES, generate_history
+from backend.app.providers.mock import MockVpsProvider
+from backend.app.schemas import HistoryPoint, HistoryResponse, Metrics, Server, ServerInput
+
+
+class PersistentVpsProvider(VpsProvider):
+    """Apply identical IDs, normalization, history mapping, and CRUD semantics."""
+
+    def __init__(
+        self,
+        store: ServerStore,
+        seed_provider: Optional[MockVpsProvider] = None,
+    ) -> None:
+        self.store = store
+        self.seed_provider = seed_provider or MockVpsProvider()
+        self._seed_enabled = seed_provider is not None
+        self._initialized = False
+        self._history_anchor_epoch = time.time()
+
+    def initialize(self) -> None:
+        if not self._initialized:
+            seeds = self.seed_provider.list_servers() if self._seed_enabled else []
+            self.store.initialize(seeds)
+            self._initialized = True
+
+    def list_servers(self) -> List[Server]:
+        self.initialize()
+        return self.store.list_servers()
+
+    def get_server(self, server_id: str) -> Optional[Server]:
+        self.initialize()
+        return self.store.get_server(server_id)
+
+    @staticmethod
+    def _clean_input(data: ServerInput) -> dict:
+        values = data.model_dump()
+        for key in (
+            "name", "host", "region", "provider", "operating_system", "cpu_model", "notes"
+        ):
+            values[key] = values[key].strip()
+        clean_tags = []
+        seen = set()
+        for tag in values["tags"]:
+            tag = tag.strip()
+            folded = tag.casefold()
+            if tag and folded not in seen:
+                clean_tags.append(tag)
+                seen.add(folded)
+        values["tags"] = clean_tags
+        return values
+
+    @staticmethod
+    def _name_key(value: str) -> str:
+        decomposed = unicodedata.normalize("NFKD", value).casefold()
+        return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+    def _assert_unique(self, name: str, host: str, excluding_id: Optional[str] = None) -> None:
+        # SQLite NOCASE and MySQL's default utf8mb4 collation differ for Unicode.
+        # Apply one provider-level comparison rule before the database constraints
+        # provide the final race-safe guard.
+        name_key = self._name_key(name)
+        host_key = host.casefold()
+        for existing in self.store.list_servers():
+            if existing.id == excluding_id:
+                continue
+            if self._name_key(existing.name) == name_key or existing.host.casefold() == host_key:
+                raise DuplicateServerError
+
+    def create_server(self, data: ServerInput) -> Server:
+        self.initialize()
+        values = self._clean_input(data)
+        self._assert_unique(values["name"], values["host"])
+        now = datetime.now(timezone.utc)
+        server = Server(
+            id="vps-{}".format(uuid.uuid4().hex[:12]),
+            name=values["name"],
+            host=values["host"],
+            region=values["region"],
+            provider=values["provider"],
+            operating_system=values["operating_system"],
+            cpu_model=values["cpu_model"],
+            cpu_cores=values["cpu_cores"],
+            created_at=now,
+            updated_at=now,
+            notes=values["notes"],
+            status="unknown",
+            uptime="—",
+            tags=values["tags"],
+            metrics=Metrics(
+                cpu_percent=0.0,
+                memory_used_gb=0.0,
+                memory_total_gb=values["memory_total_gb"],
+                disk_used_gb=0.0,
+                disk_total_gb=values["disk_total_gb"],
+                network_upload_mb_s=0.0,
+                network_download_mb_s=0.0,
+                collected_at=now,
+            ),
+        )
+        return self.store.insert_server(server)
+
+    def update_server(self, server_id: str, data: ServerInput) -> Optional[Server]:
+        self.initialize()
+        current = self.store.get_server(server_id)
+        if current is None:
+            return None
+        values = self._clean_input(data)
+        self._assert_unique(values["name"], values["host"], excluding_id=server_id)
+        now = datetime.now(timezone.utc)
+        metrics = current.metrics.model_copy(update={
+            "memory_used_gb": min(current.metrics.memory_used_gb, values["memory_total_gb"]),
+            "memory_total_gb": values["memory_total_gb"],
+            "disk_used_gb": min(current.metrics.disk_used_gb, values["disk_total_gb"]),
+            "disk_total_gb": values["disk_total_gb"],
+            "collected_at": now,
+        })
+        updated = current.model_copy(update={
+            "name": values["name"],
+            "host": values["host"],
+            "region": values["region"],
+            "provider": values["provider"],
+            "operating_system": values["operating_system"],
+            "cpu_model": values["cpu_model"],
+            "cpu_cores": values["cpu_cores"],
+            "updated_at": now,
+            "notes": values["notes"],
+            "tags": values["tags"],
+            "metrics": metrics,
+        })
+        return self.store.update_server(updated)
+
+    def delete_server(self, server_id: str) -> bool:
+        self.initialize()
+        return self.store.delete_server(server_id)
+
+    def get_metadata(self, key: str) -> Optional[str]:
+        self.initialize()
+        return self.store.get_metadata(key)
+
+    def set_metadata(self, key: str, value: str) -> None:
+        self.initialize()
+        self.store.set_metadata(key, value)
+
+    def record_history(self, server_id: str, metrics: Metrics, source: str = "agent") -> bool:
+        self.initialize()
+        if self.store.get_server(server_id) is None:
+            return False
+        sampled_at = metrics.collected_at
+        if sampled_at.tzinfo is None:
+            sampled_at = sampled_at.replace(tzinfo=timezone.utc)
+        else:
+            sampled_at = sampled_at.astimezone(timezone.utc)
+        normalized_metrics = metrics.model_copy(update={"collected_at": sampled_at})
+        self.store.insert_history(StoredMonitoringSample(
+            server_id=server_id,
+            sampled_at=sampled_at,
+            metrics=normalized_metrics,
+            source=source,
+        ))
+        return True
+
+    def get_history(self, server_id: str, range_key: str) -> Optional[HistoryResponse]:
+        if self.get_server(server_id) is None:
+            return None
+        range_config = HISTORY_RANGES.get(range_key)
+        if range_config is None:
+            return None
+        step_seconds, point_count = range_config
+        end_epoch = time.time()
+        start_epoch = end_epoch - step_seconds * (point_count - 1)
+        start_at = datetime.fromtimestamp(start_epoch, timezone.utc)
+        end_at = datetime.fromtimestamp(end_epoch, timezone.utc)
+        stored = self.store.list_history(server_id, start_at, end_at)
+        if not stored:
+            return generate_history(server_id, range_key, self._history_anchor_epoch)
+
+        def percent(used: float, total: float) -> float:
+            return round((used / total) * 100.0, 1) if total > 0 else 0.0
+
+        return HistoryResponse(
+            server_id=server_id,
+            range=range_key,
+            points=[
+                HistoryPoint(
+                    timestamp=sample.sampled_at,
+                    cpu_percent=sample.metrics.cpu_percent,
+                    memory_percent=percent(
+                        sample.metrics.memory_used_gb, sample.metrics.memory_total_gb
+                    ),
+                    disk_percent=percent(
+                        sample.metrics.disk_used_gb, sample.metrics.disk_total_gb
+                    ),
+                    network_upload_mb_s=sample.metrics.network_upload_mb_s,
+                    network_download_mb_s=sample.metrics.network_download_mb_s,
+                )
+                for sample in stored
+            ],
+        )

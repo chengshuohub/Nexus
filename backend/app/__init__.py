@@ -1,0 +1,1 @@
+"""VPS panel application package."""

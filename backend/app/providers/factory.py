@@ -1,0 +1,31 @@
+"""Select the persistence Provider without opening a database connection."""
+
+import os
+from pathlib import Path
+from typing import Optional
+
+from backend.app import database
+from backend.app.db import ServerDatabase
+from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
+from backend.app.providers.sqlite import SQLiteVpsProvider
+from backend.app.providers.base import VpsProvider
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "servers.sqlite3"
+PROVIDER_ENV = "VPS_PANEL_DB_PROVIDER"
+
+
+def build_provider(
+    name: Optional[str] = None,
+    sqlite_path: Optional[Path] = None,
+) -> VpsProvider:
+    """Build a provider; SQLite stays the default and construction is offline."""
+    selected = (name or os.environ.get(PROVIDER_ENV, "sqlite")).strip().lower()
+    if selected == "sqlite":
+        return SQLiteVpsProvider(ServerDatabase(sqlite_path or DEFAULT_SQLITE_PATH))
+    if selected == "mysql":
+        def session_factory():
+            return database.get_session_factory()
+
+        return SQLAlchemyVpsProvider(session_factory)
+    raise RuntimeError("{} must be either 'sqlite' or 'mysql'.".format(PROVIDER_ENV))

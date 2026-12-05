@@ -1,0 +1,84 @@
+# VPS 管理面板
+
+一个用于本地演示的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 HTML、CSS 和原生 JavaScript。服务器配置保存到项目内的 SQLite 数据库，监控指标和历史趋势仍由模拟提供器生成；不连接真实 VPS，不使用 SSH，也不保存任何连接凭据。
+
+## 功能
+
+- 仪表盘统计服务器总数、在线数、离线数及平均 CPU 使用率。
+- 服务器列表和详情 API，展示运行状态、CPU、内存和磁盘用量。
+- 独立服务器详情页，显示实例配置、网络速率和模拟历史趋势。
+- 服务器配置的添加、编辑、删除、搜索、筛选及分页管理。
+- SQLite 持久化服务器信息，首次初始化时仅在服务器表为空的情况下导入模拟服务器。
+- 深色响应式管理后台页面，支持查看服务器列表及详情。
+- SQLite 与 SQLAlchemy 数据提供器共享服务器、应用元数据和监控历史访问接口。
+- 默认使用 SQLite；MySQL Provider 可显式选择，但不会自动建表或运行 Alembic 迁移。
+
+## 环境
+
+- Python 3.9.6 或更高版本。
+- 依赖列于 `requirements.txt`。本项目不会自动安装依赖。
+
+## 启动
+
+在项目根目录运行：
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+uvicorn backend.app.main:app --reload
+```
+
+然后打开 <http://127.0.0.1:8000>。交互式 API 文档位于 <http://127.0.0.1:8000/docs>。
+
+从总览点击服务器进入详情页，也可以直接访问 `http://127.0.0.1:8000/servers/{server_id}`，例如 `/servers/vps-sg-01`。详情页使用确定性生成的模拟历史监控数据，不连接真实服务器。
+
+应用启动时会在项目目录下创建 `data/servers.sqlite3`。已有服务器记录会保留；只有首次初始化且服务器表为空时才导入演示数据。项目使用 Python 内置 `sqlite3`，无需额外数据库依赖。
+
+如环境中尚未安装依赖，请先按你的环境管理流程安装 `requirements.txt` 中的依赖；本项目不会自行安装软件。
+
+通过 `VPS_PANEL_DB_PROVIDER` 选择持久化 Provider；默认值为 `sqlite`，因此未设置变量时 FastAPI 继续使用项目内的 SQLite 数据库。仅在明确准备使用 MySQL 时设置为 `mysql`。MySQL 连接参数来自 `VPS_PANEL_DB_USER`、`VPS_PANEL_DB_PASSWORD`，以及可选的 `VPS_PANEL_DB_HOST`、`VPS_PANEL_DB_PORT`、`VPS_PANEL_DB_NAME`。不要将密码写入源码、配置文件或日志。MySQL Provider 不会自动创建表、写入演示服务器或执行 Alembic；请单独评估和运行迁移。本项目不在 Provider 初始化时迁移 SQLite 数据。
+
+SQLite 的旧服务器记录会通过增量初始化补齐排序字段和监控历史表，不重建或覆盖服务器表。服务器列表保留插入顺序。历史 API 优先读取所选范围内已持久化的采样；没有持久化采样时，仍返回带模拟数据语义的确定性演示趋势。
+
+### Alembic 迁移
+
+迁移基础设施使用 Alembic 管理 ORM schema 版本。运行迁移前，必须通过本机安全的环境注入方式设置 `VPS_PANEL_MIGRATION_DATABASE_URL`；项目不提供默认目标，也不会把凭据保存在配置文件中。未设置 URL 时命令立即失败。迁移入口拒绝 `it_delivery_practice`，并在 Alembic 创建版本表之前拒绝未受 Alembic 管理的非空数据库。
+
+在已明确核对目标环境后，升级命令为 `alembic upgrade head`。本项目的 downgrade 限定为 pytest 临时 SQLite 数据库，通过测试配置授权；不要对 MySQL 执行 downgrade。此迁移只建立结构，不迁移 SQLite 业务数据。FastAPI 仍使用 SQLite Provider。
+
+## API
+
+- `GET /api/dashboard/summary`：仪表盘摘要。
+- `GET /api/servers`：服务器列表。
+- `POST /api/servers`：创建服务器。
+- `GET /api/servers/{server_id}`：单台服务器详情。
+- `PUT /api/servers/{server_id}`：更新服务器配置。
+- `DELETE /api/servers/{server_id}`：删除指定服务器。
+- `GET /api/servers/{server_id}/metrics/latest`：最新资源用量。
+- `GET /api/servers/{server_id}/metrics/history?range=1h`：获取带升序时间戳的历史指标；`range` 支持 `1h`、`6h`、`24h`、`7d`。
+- `GET /health`：应用健康状态。
+
+网络上传和下载速率分别以 MB/s 返回和显示。
+
+## 测试
+
+在项目根目录运行：
+
+```bash
+python -m pytest
+```
+
+测试通过 FastAPI 的测试客户端检查仪表盘、详情、历史范围与稳定性，以及服务器创建、重复检查、更新、删除和 SQLite 重启持久化。数据库测试使用 pytest 临时目录。
+
+Alembic 测试同样使用 pytest 临时 SQLite 数据库，覆盖升级、降级、重复升级、版本记录、结构差异、唯一约束、索引、排序字段和级联删除。MySQL DDL 通过 dialect 静态编译检查；Provider 一致性测试在临时 SQLite 上运行。
+
+### MySQL 集成测试
+
+常规测试只发现 `backend/tests`，不会连接 MySQL。真实 MySQL 迁移测试位于独立目录，必须显式运行，并通过本机安全环境注入设置 `VPS_PANEL_MYSQL_TEST_ADMIN_URL`。该管理连接必须使用 `mysql+pymysql`、`127.0.0.1:3306`、完整认证信息且不指定数据库；测试程序会创建并只删除本次运行生成、带固定前缀的随机临时数据库。未配置该变量时，集成测试会跳过。
+
+```bash
+python -m pytest backend/integration_tests/test_mysql_migrations.py -v
+```
+
+测试中的故障注入使用独立临时数据库，用于确认 MySQL DDL 部分提交后必须停止重试并保留现场。不要对正式数据库设置该测试变量。
