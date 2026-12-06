@@ -1,4 +1,4 @@
-"""Minimal Linux VPS Agent.
+"""Minimal Linux and macOS VPS Agent.
 
 Run on a VPS with VPS_PANEL_URL, VPS_AGENT_SERVER_ID and VPS_AGENT_TOKEN set.
 The token is read from the environment and never printed.
@@ -7,7 +7,10 @@ The token is read from the environment and never printed.
 import json
 import os
 import platform
+import re
 import shutil
+import subprocess
+import sys
 import time
 import urllib.request
 import logging
@@ -15,7 +18,117 @@ import logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 
+def _command_output(*args):
+    result = subprocess.run(
+        args,
+        capture_output=True,
+        check=True,
+        text=True,
+        timeout=10,
+    )
+    return result.stdout
+
+
+def _darwin_cpu_info():
+    model = "unknown"
+    cores = os.cpu_count() or 1
+    try:
+        model = _command_output("sysctl", "-n", "machdep.cpu.brand_string").strip() or model
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        cores = int(_command_output("sysctl", "-n", "hw.ncpu").strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return model, cores
+
+
+def _darwin_cpu_percent(previous):
+    output = _command_output("top", "-l", "1", "-n", "0")
+    match = re.search(r"CPU usage:.*?([0-9]+(?:\.[0-9]+)?)% idle", output)
+    if match is None:
+        raise ValueError("Unable to parse CPU usage from top")
+    idle = float(match.group(1))
+    return round(min(100.0, max(0.0, 100.0 - idle)), 1), previous
+
+
+def _darwin_memory_gb():
+    total_bytes = int(_command_output("sysctl", "-n", "hw.memsize").strip())
+    vm_stat = _command_output("vm_stat")
+    page_match = re.search(r"page size of ([0-9]+) bytes", vm_stat)
+    if page_match is None:
+        raise ValueError("Unable to determine page size from vm_stat")
+    page_size = int(page_match.group(1))
+    pages = {}
+    for line in vm_stat.splitlines():
+        key, separator, value = line.partition(":")
+        number = re.search(r"[0-9]+", value)
+        if separator and number:
+            pages[key.strip()] = int(number.group(0))
+
+    used_pages = sum(pages.get(key, 0) for key in (
+        "Pages active",
+        "Pages wired down",
+        "Pages occupied by compressor",
+    ))
+    if used_pages:
+        used_bytes = used_pages * page_size
+    else:
+        used_bytes = total_bytes - pages.get("Pages free", 0) * page_size
+    used_bytes = min(total_bytes, max(0, used_bytes))
+    return (
+        round(used_bytes / 1073741824, 4),
+        round(total_bytes / 1073741824, 4),
+    )
+
+
+def _darwin_default_interface():
+    try:
+        output = _command_output("route", "-n", "get", "default")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"^\s*interface:\s*(\S+)", output, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def _darwin_network_bytes():
+    output = _command_output("netstat", "-ibn")
+    counters = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) < 10:
+            continue
+        name = fields[0]
+        try:
+            received = int(fields[6])
+            sent = int(fields[9])
+        except ValueError:
+            continue
+        current = (received, sent)
+        if name not in counters or sum(current) > sum(counters[name]):
+            counters[name] = current
+
+    interface = _darwin_default_interface()
+    if interface in counters:
+        return counters[interface]
+    preferred = [
+        (name, values) for name, values in counters.items()
+        if name.startswith(("en", "eth"))
+    ]
+    if preferred:
+        return max(preferred, key=lambda item: sum(item[1]))[1]
+    fallback = [
+        (name, values) for name, values in counters.items()
+        if name != "lo0"
+    ]
+    if fallback:
+        return max(fallback, key=lambda item: sum(item[1]))[1]
+    return 0, 0
+
+
 def _network_bytes():
+    if sys.platform == "darwin":
+        return _darwin_network_bytes()
     received = sent = 0
     with open("/proc/net/dev", "r", encoding="utf-8") as handle:
         for line in handle:
@@ -52,8 +165,15 @@ def _memory_gb():
 
 
 def collect(previous_cpu=None, previous_network=None, elapsed=0):
-    cpu, previous_cpu = _cpu_percent(previous_cpu)
-    memory_used, memory_total = _memory_gb()
+    if sys.platform == "darwin":
+        cpu, previous_cpu = _darwin_cpu_percent(previous_cpu)
+        memory_used, memory_total = _darwin_memory_gb()
+        cpu_model, cpu_cores = _darwin_cpu_info()
+    else:
+        cpu, previous_cpu = _cpu_percent(previous_cpu)
+        memory_used, memory_total = _memory_gb()
+        cpu_model = platform.processor() or "unknown"
+        cpu_cores = os.cpu_count() or 1
     disk = shutil.disk_usage("/")
     received, sent = _network_bytes()
     divisor = max(1.0, float(elapsed))
@@ -70,8 +190,8 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
         "network_upload_mb_s": round(max(0.0, upload), 3),
         "network_download_mb_s": round(max(0.0, download), 3),
         "operating_system": "{} {}".format(platform.system(), platform.release()),
-        "cpu_model": platform.processor() or "unknown",
-        "cpu_cores": os.cpu_count() or 1,
+        "cpu_model": cpu_model,
+        "cpu_cores": cpu_cores,
         "agent_version": "0.1.0",
         "uptime": "unknown",
     }, previous_cpu, (received, sent)
