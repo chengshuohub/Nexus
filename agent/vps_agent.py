@@ -83,8 +83,14 @@ def send(payload):
         url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(request, timeout=15) as response:
-        return response.status
+    for attempt in range(2):
+        try:
+            with opener.open(request, timeout=30) as response:
+                return response.status
+        except Exception:
+            if attempt == 1:
+                raise
+            time.sleep(2)
 
 
 def main():

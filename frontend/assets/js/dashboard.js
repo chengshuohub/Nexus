@@ -138,11 +138,6 @@
       setFormValue("host", server.host);
       setFormValue("region", server.region);
       setFormValue("provider", server.provider);
-      setFormValue("operating_system", server.operating_system);
-      setFormValue("cpu_model", server.cpu_model);
-      setFormValue("cpu_cores", server.cpu_cores);
-      setFormValue("memory_total_gb", server.metrics.memory_total_gb);
-      setFormValue("disk_total_gb", server.metrics.disk_total_gb);
       setFormValue("notes", server.notes || "");
       setFormValue("tags", (server.tags || []).join(", "));
     }
@@ -151,19 +146,17 @@
 
   function formPayload() {
     const value = (name) => serverForm.elements.namedItem(name).value.trim();
-    return {
+    const payload = {
       name: value("name"),
       host: value("host"),
-      region: value("region"),
-      provider: value("provider"),
-      operating_system: value("operating_system"),
-      cpu_model: value("cpu_model"),
-      cpu_cores: Number(value("cpu_cores")) || 1,
-      memory_total_gb: Number(value("memory_total_gb")) || 1,
-      disk_total_gb: Number(value("disk_total_gb")) || 1,
       notes: value("notes"),
       tags: value("tags").split(",").map((tag) => tag.trim()).filter(Boolean)
     };
+    if (serverForm.dataset.serverId) {
+      payload.region = value("region");
+      payload.provider = value("provider");
+    }
+    return payload;
   }
 
   async function saveServer(event) {
