@@ -90,11 +90,11 @@ class PersistentVpsProvider(VpsProvider):
             id="vps-{}".format(uuid.uuid4().hex[:12]),
             name=values["name"],
             host=values["host"],
-            region=values["region"] or "",
-            provider=values["provider"] or "",
-            operating_system=values["operating_system"] or "",
-            cpu_model=values["cpu_model"] or "",
-            cpu_cores=values["cpu_cores"] or 1,
+            region="",
+            provider="",
+            operating_system="",
+            cpu_model="",
+            cpu_cores=0,
             created_at=now,
             updated_at=now,
             notes=values["notes"],
@@ -104,9 +104,9 @@ class PersistentVpsProvider(VpsProvider):
             metrics=Metrics(
                 cpu_percent=0.0,
                 memory_used_gb=0.0,
-                memory_total_gb=values["memory_total_gb"] or 1,
+                memory_total_gb=0.0,
                 disk_used_gb=0.0,
-                disk_total_gb=values["disk_total_gb"] or 1,
+                disk_total_gb=0.0,
                 network_upload_mb_s=0.0,
                 network_download_mb_s=0.0,
                 collected_at=now,
@@ -167,6 +167,11 @@ class PersistentVpsProvider(VpsProvider):
         actual = hashlib.sha256(token.encode()).hexdigest()
         return secrets.compare_digest(actual, expected)
 
+    @staticmethod
+    def _needs_location_lookup(value: Optional[str]) -> bool:
+        normalized = (value or "").strip()
+        return normalized in ("", "未知", "等待 Agent 探测", "等待 Agent 上报")
+
     def accept_agent_heartbeat(self, payload) -> Optional[datetime]:
         self.initialize()
         if not self._agent_authorized(payload.server_id, payload.token):
@@ -174,7 +179,14 @@ class PersistentVpsProvider(VpsProvider):
         current = self.store.get_server(payload.server_id)
         if current is None:
             return None
-        region, organization = self._lookup_location(current.host)
+        region = current.region
+        provider = current.provider
+        if self._needs_location_lookup(region) or self._needs_location_lookup(provider):
+            looked_up_region, looked_up_provider = self._lookup_location(current.host)
+            if self._needs_location_lookup(region) and not self._needs_location_lookup(looked_up_region):
+                region = looked_up_region.strip()
+            if self._needs_location_lookup(provider) and not self._needs_location_lookup(looked_up_provider):
+                provider = looked_up_provider.strip()
         now = datetime.now(timezone.utc)
         metrics = Metrics(
             cpu_percent=payload.cpu_percent,
@@ -187,8 +199,8 @@ class PersistentVpsProvider(VpsProvider):
             collected_at=now,
         )
         updated = current.model_copy(update={
-            "region": region if current.region in ("", "等待 Agent 上报") else current.region,
-            "provider": organization if current.provider in ("", "等待 Agent 上报") else current.provider,
+            "region": region,
+            "provider": provider,
             "operating_system": payload.operating_system,
             "cpu_model": payload.cpu_model,
             "cpu_cores": payload.cpu_cores,

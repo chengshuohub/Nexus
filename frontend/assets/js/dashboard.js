@@ -9,6 +9,7 @@
   const pageSizeSelect = document.getElementById("page-size");
   const formDialog = document.getElementById("server-form-dialog");
   const serverForm = document.getElementById("server-form");
+  const agentTokenDialog = document.getElementById("agent-token-dialog");
   const deleteDialog = document.getElementById("delete-dialog");
   const dialog = document.getElementById("server-dialog");
   let servers = [];
@@ -134,6 +135,7 @@
     serverForm.dataset.serverId = server ? server.id : "";
     document.getElementById("server-form-title").textContent = server ? "编辑服务器" : "添加服务器";
     document.getElementById("form-submit").textContent = server ? "保存修改" : "添加服务器";
+    serverForm.querySelectorAll(".edit-only").forEach((field) => { field.hidden = !server; });
     if (server) {
       setFormValue("name", server.name);
       setFormValue("host", server.host);
@@ -183,17 +185,21 @@
     }
     const submit = document.getElementById("form-submit");
     submit.disabled = true;
+    let deployCommand = "";
     try {
       if (editingId) await window.VpsApi.updateServer(editingId, payload);
       else {
         const created = await window.VpsApi.createServer(payload);
-        const command = "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
+        deployCommand = "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
           "export VPS_AGENT_SERVER_ID=\"" + created.id + "\"\n" +
           "export VPS_AGENT_TOKEN=\"" + created.agent_token + "\"\n" +
           "python3 agent/vps_agent.py";
-        window.prompt("Agent 部署凭证（仅展示一次）\n关闭后将无法再次查看完整 Token，请妥善保存。", command);
       }
       formDialog.close();
+      if (deployCommand) {
+        document.getElementById("agent-deploy-command").value = deployCommand;
+        agentTokenDialog.showModal();
+      }
       currentPage = 1;
       await loadData();
       showToast(editingId ? "服务器配置已更新。" : "服务器已添加。");
@@ -273,6 +279,11 @@
   serverForm.addEventListener("submit", saveServer);
   document.getElementById("form-close").addEventListener("click", () => formDialog.close());
   document.getElementById("form-cancel").addEventListener("click", () => formDialog.close());
+  document.getElementById("agent-token-close").addEventListener("click", () => agentTokenDialog.close());
+  document.getElementById("agent-token-done").addEventListener("click", () => agentTokenDialog.close());
+  agentTokenDialog.addEventListener("close", () => {
+    document.getElementById("agent-deploy-command").value = "";
+  });
   document.getElementById("delete-close").addEventListener("click", () => deleteDialog.close());
   document.getElementById("delete-cancel").addEventListener("click", () => deleteDialog.close());
   document.getElementById("delete-confirm").addEventListener("click", deleteSelectedServer);
