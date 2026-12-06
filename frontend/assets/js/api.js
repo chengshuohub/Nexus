@@ -23,7 +23,6 @@ window.VpsApi = {
   servers() { return this.get("/api/servers"); },
   server(id) { return this.get(`/api/servers/${encodeURIComponent(id)}`); },
   createServer(body) { return this.send("/api/servers", "POST", body); },
-  issueAgentToken(id) { return this.send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST", {}); },
   updateServer(id, body) { return this.send(`/api/servers/${encodeURIComponent(id)}`, "PUT", body); },
   deleteServer(id) {
     return fetch(`/api/servers/${encodeURIComponent(id)}`, { method: "DELETE", headers: { Accept: "application/json" } })

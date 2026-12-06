@@ -13,7 +13,7 @@ from backend.app.database import dispose_engine
 from backend.app.db import DuplicateServerError
 from backend.app.providers.factory import DEFAULT_SQLITE_PATH, build_provider
 from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
-from backend.app.schemas import AgentHeartbeat, AgentHeartbeatResponse, AgentTokenResponse, DashboardSummary, HistoryResponse, Metrics, Server, ServerCreate, ServerUpdate
+from backend.app.schemas import AgentHeartbeat, AgentHeartbeatResponse, DashboardSummary, HistoryResponse, Metrics, Server, ServerCreate, ServerCreateResponse, ServerUpdate
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -85,12 +85,16 @@ def validate_server_input(data: ServerCreate) -> ServerCreate:
     return data.model_copy(update={"host": normalized_ip})
 
 
-@app.post("/api/servers", response_model=Server, status_code=201)
-def create_server(data: ServerCreate) -> Server:
-    """Create one server record without collecting or storing credentials."""
+@app.post("/api/servers", response_model=ServerCreateResponse, status_code=201)
+def create_server(data: ServerCreate) -> ServerCreateResponse:
+    """Create a server and return its Agent token once."""
     data = validate_server_input(data)
     try:
-        return provider.create_server(data)
+        server = provider.create_server(data)
+        token = provider.issue_agent_token(server.id) if hasattr(provider, "issue_agent_token") else None
+        if token is None:
+            raise HTTPException(status_code=503, detail="Agent token service unavailable")
+        return ServerCreateResponse(**server.model_dump(), agent_token=token)
     except DuplicateServerError as error:
         raise HTTPException(status_code=409, detail="A server with this name or IP already exists") from error
 
@@ -123,14 +127,6 @@ def delete_server(server_id: str) -> dict:
     if not provider.delete_server(server_id):
         raise HTTPException(status_code=404, detail="Server not found")
     return {"id": server_id, "deleted": True}
-
-
-@app.post("/api/servers/{server_id}/agent-token", response_model=AgentTokenResponse)
-def issue_agent_token(server_id: str) -> AgentTokenResponse:
-    token = provider.issue_agent_token(server_id) if hasattr(provider, "issue_agent_token") else None
-    if token is None:
-        raise HTTPException(status_code=404, detail="Server not found")
-    return AgentTokenResponse(server_id=server_id, token=token, message="Token 仅显示一次，请保存到 Agent 安全配置中")
 
 
 @app.post("/api/agents/heartbeat", response_model=AgentHeartbeatResponse)

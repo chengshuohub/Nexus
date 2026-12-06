@@ -61,6 +61,10 @@ class Server(BaseModel):
     metrics: Metrics
 
 
+class ServerCreateResponse(Server):
+    agent_token: str
+
+
 class DashboardSummary(BaseModel):
     total_servers: int
     online_servers: int

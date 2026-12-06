@@ -235,10 +235,11 @@ def test_sql_like_input_is_stored_as_data() -> None:
 
 
 def test_agent_token_and_heartbeat_store_real_metrics() -> None:
-    created = client.post("/api/servers", json=server_payload()).json()
-    token_response = client.post("/api/servers/{}/agent-token".format(created["id"]))
-    assert token_response.status_code == 200
-    token = token_response.json()["token"]
+    created_response = client.post("/api/servers", json=server_payload())
+    assert created_response.status_code == 201
+    created = created_response.json()
+    token = created["agent_token"]
+    assert "agent_token" not in client.get("/api/servers").json()[0]
     heartbeat = client.post("/api/agents/heartbeat", json={
         "server_id": created["id"], "token": token,
         "cpu_percent": 42.5, "memory_used_gb": 3.0, "memory_total_gb": 8.0,

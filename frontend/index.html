@@ -42,7 +42,6 @@
   </div>
 
   <dialog class="detail-dialog" id="server-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><div id="server-detail-content"></div></dialog>
-  <dialog class="detail-dialog" id="agent-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><div class="detail-content"><h2>部署 Agent</h2><p>Token 仅显示一次，请立即保存。</p><pre id="agent-command"></pre></div></dialog>
   <dialog class="management-dialog" id="server-form-dialog" aria-labelledby="server-form-title"><button class="dialog-close" id="form-close" type="button" aria-label="关闭">×</button><div class="management-dialog-heading"><div class="eyebrow">SERVER CONFIGURATION</div><h2 id="server-form-title">添加服务器</h2><p>提交公网 IP 后部署 Agent；硬件和系统信息由 Agent 上报。</p></div><form id="server-form"><div class="form-grid">
     <label>服务器名称 <span>*</span><input name="name" required maxlength="100" autocomplete="off"></label>
     <label>公网 IP <span>*</span><input name="host" required maxlength="255" autocomplete="off" placeholder="例如 203.0.113.10"></label>

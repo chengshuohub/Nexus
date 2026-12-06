@@ -11,7 +11,6 @@
   const serverForm = document.getElementById("server-form");
   const deleteDialog = document.getElementById("delete-dialog");
   const dialog = document.getElementById("server-dialog");
-  const agentDialog = document.getElementById("agent-dialog");
   let servers = [];
   let currentPage = 1;
 
@@ -62,7 +61,7 @@
         <td>${metricCell(metrics.cpu_percent, 100, "%", "CPU")}</td>
         <td>${metricCell(metrics.memory_used_gb, metrics.memory_total_gb, "GB", "内存")}</td>
         <td>${metricCell(metrics.disk_used_gb, metrics.disk_total_gb, "GB", "磁盘")}</td>
-        <td class="region-cell">${escapeHtml(server.region)}</td><td class="row-actions"><button type="button" data-action="agent" data-id="${escapeHtml(server.id)}">部署命令 / Token</button><button type="button" data-action="edit" data-id="${escapeHtml(server.id)}" aria-label="编辑 ${escapeHtml(server.name)}">编辑</button><button type="button" class="delete-row-button" data-action="delete" data-id="${escapeHtml(server.id)}" aria-label="删除 ${escapeHtml(server.name)}">删除</button><span>›</span></td>
+        <td class="region-cell">${escapeHtml(server.region)}</td><td class="row-actions"><button type="button" data-action="edit" data-id="${escapeHtml(server.id)}" aria-label="编辑 ${escapeHtml(server.name)}">编辑</button><button type="button" class="delete-row-button" data-action="delete" data-id="${escapeHtml(server.id)}" aria-label="删除 ${escapeHtml(server.name)}">删除</button><span>›</span></td>
       </tr>`;
     }).join("");
   }
@@ -191,8 +190,11 @@
       if (editingId) await window.VpsApi.updateServer(editingId, payload);
       else {
         const created = await window.VpsApi.createServer(payload);
-        const token = await window.VpsApi.issueAgentToken(created.id);
-        window.prompt("请复制一次性 Agent Token，并部署到 VPS。关闭后无法再次查看。", token.token);
+        const command = "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
+          "export VPS_AGENT_SERVER_ID=\"" + created.id + "\"\n" +
+          "export VPS_AGENT_TOKEN=\"" + created.agent_token + "\"\n" +
+          "python3 agent/vps_agent.py";
+        window.prompt("Agent 部署凭证（仅展示一次）\n关闭后将无法再次查看完整 Token，请妥善保存。", command);
       }
       formDialog.close();
       currentPage = 1;
@@ -229,25 +231,10 @@
     event.stopPropagation();
     const server = servers.find((item) => item.id === button.dataset.id);
     if (!server) return;
-    if (button.dataset.action === "agent") {
-      issueAgentToken(server);
-      return;
-    }
     if (button.dataset.action === "edit") openServerForm(server);
     if (button.dataset.action === "delete") openDeleteConfirmation(server);
   }
 
-  async function issueAgentToken(server) {
-    try {
-      const response = await window.VpsApi.issueAgentToken(server.id);
-      const command = "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
-        "export VPS_AGENT_SERVER_ID=\"" + server.id + "\"\n" +
-        "export VPS_AGENT_TOKEN=\"" + response.token + "\"\n" +
-        "python3 agent/vps_agent.py";
-      document.getElementById("agent-command").textContent = command;
-      agentDialog.showModal();
-    } catch (error) { showToast(error.message); }
-  }
 
   async function loadData() {
     refreshButton.disabled = true;
