@@ -17,7 +17,6 @@
       <nav class="nav-list">
         <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span>总览</a>
         <a class="nav-item" href="#servers"><span class="nav-icon">▤</span>服务器</a>
-        <a class="nav-item muted" href="#activity"><span class="nav-icon">◷</span>活动日志 <span class="soon">即将推出</span></a>
       </nav>
       <div class="sidebar-bottom"><div class="connection"><span class="pulse-dot"></span><span>实时监控</span></div><div class="user-card"><div class="avatar">U</div><div><strong>个人工作区</strong><small>管理员</small></div><span class="more">···</span></div></div>
     </aside>
@@ -36,13 +35,14 @@
       <section class="panel server-panel" id="servers">
         <div class="panel-heading"><div><h2>服务器</h2><p>搜索、筛选并管理已登记的服务器。</p></div><div class="panel-tools"><label class="search-box"><span>⌕</span><input id="server-search" type="search" placeholder="搜索名称或 IP..." aria-label="搜索服务器名称或 IP"></label><select class="filter-button filter-select" id="status-filter" aria-label="按在线状态筛选"><option value="all">全部状态</option><option value="online">在线</option><option value="offline">离线</option><option value="unknown">未知</option></select><select class="filter-button filter-select" id="region-filter" aria-label="按地区筛选"><option value="all">全部地区</option></select><button class="add-server-button" id="add-server"><span>＋</span> 添加服务器</button></div></div>
         <div class="table-wrap"><table><thead><tr><th>服务器</th><th>状态</th><th>配置</th><th>CPU</th><th>内存</th><th>磁盘</th><th>区域</th><th>操作</th></tr></thead><tbody id="server-rows"><tr><td colspan="8" class="empty-state">正在加载服务器数据…</td></tr></tbody></table></div>
-        <div class="panel-footer management-footer"><span id="server-count">显示 — 台服务器</span><div class="pagination"><label>每页<select id="page-size" aria-label="每页服务器数量"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select>条</label><button id="previous-page" aria-label="上一页" disabled>‹</button><span id="page-indicator">1 / 1</span><button id="next-page" aria-label="下一页" disabled>›</button></div><span class="mock-note"><i></i>资源数据为模拟示例</span></div>
+        <div class="panel-footer management-footer"><span id="server-count">显示 — 台服务器</span><div class="pagination"><label>每页<select id="page-size" aria-label="每页服务器数量"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select>条</label><button id="previous-page" aria-label="上一页" disabled>‹</button><span id="page-indicator">1 / 1</span><button id="next-page" aria-label="下一页" disabled>›</button></div><span class="mock-note"><i></i>实时同步自 Agent</span></div>
       </section>
       <footer class="page-footer"><span>VPS CONTROL CENTER <b>•</b> 本地演示</span><span id="last-updated">等待数据</span></footer>
     </main>
   </div>
 
   <dialog class="detail-dialog" id="server-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><div id="server-detail-content"></div></dialog>
+  <dialog class="detail-dialog" id="agent-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><div class="detail-content"><h2>部署 Agent</h2><p>Token 仅显示一次，请立即保存。</p><pre id="agent-command"></pre></div></dialog>
   <dialog class="management-dialog" id="server-form-dialog" aria-labelledby="server-form-title"><button class="dialog-close" id="form-close" type="button" aria-label="关闭">×</button><div class="management-dialog-heading"><div class="eyebrow">SERVER CONFIGURATION</div><h2 id="server-form-title">添加服务器</h2><p>提交公网 IP 后部署 Agent；硬件和系统信息由 Agent 上报。</p></div><form id="server-form"><div class="form-grid">
     <label>服务器名称 <span>*</span><input name="name" required maxlength="100" autocomplete="off"></label>
     <label>公网 IP <span>*</span><input name="host" required maxlength="255" autocomplete="off" placeholder="例如 203.0.113.10"></label>
