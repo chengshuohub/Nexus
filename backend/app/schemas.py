@@ -29,7 +29,8 @@ class ServerCreate(ServerInput):
 
 
 class ServerUpdate(ServerInput):
-    """Request body for replacing mutable server configuration."""
+    """Request body containing only fields editable from the management form."""
+
 
 
 class Metrics(BaseModel):

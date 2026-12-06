@@ -74,7 +74,7 @@ def list_servers() -> list[Server]:
     return provider.list_servers()
 
 
-def validate_server_input(data: ServerCreate) -> ServerCreate:
+def validate_server_input(data):
     for field_name in ("name",):
         if not getattr(data, field_name).strip():
             raise HTTPException(status_code=400, detail="{} must not be blank".format(field_name))

@@ -146,7 +146,10 @@
   }
 
   function formPayload() {
-    const value = (name) => serverForm.elements.namedItem(name).value.trim();
+    const value = (name) => {
+      const field = serverForm.elements.namedItem(name);
+      return field ? field.value.trim() : "";
+    };
     const payload = {
       name: value("name"),
       host: value("host"),
@@ -154,8 +157,8 @@
       tags: value("tags").split(",").map((tag) => tag.trim()).filter(Boolean)
     };
     if (serverForm.dataset.serverId) {
-      payload.region = value("region");
-      payload.provider = value("provider");
+      if (serverForm.elements.namedItem("region")) payload.region = value("region");
+      if (serverForm.elements.namedItem("provider")) payload.provider = value("provider");
     }
     return payload;
   }
