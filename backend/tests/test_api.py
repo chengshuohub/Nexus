@@ -177,6 +177,23 @@ def test_update_server_success_preserves_id_and_updates_detail() -> None:
     assert detail["tags"] == ["test", "demo"]
 
 
+def test_update_server_accepts_editable_fields_and_preserves_agent_hardware() -> None:
+    created = client.post("/api/servers", json=server_payload()).json()
+    payload = {
+        "name": "edited-name", "host": "203.0.113.88",
+        "region": "United States · Los Angeles", "provider": "RackNerd LLC",
+        "notes": "manual edit", "tags": ["edge"],
+    }
+    response = client.put("/api/servers/{}".format(created["id"]), json=payload)
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["name"] == "edited-name"
+    assert updated["region"] == payload["region"]
+    assert updated["provider"] == payload["provider"]
+    assert updated["cpu_model"] == created["cpu_model"]
+    assert updated["metrics"]["memory_total_gb"] == created["metrics"]["memory_total_gb"]
+
+
 def test_update_missing_server_returns_404() -> None:
     response = client.put("/api/servers/not-real", json=server_payload())
     assert response.status_code == 404

@@ -50,10 +50,9 @@ class PersistentVpsProvider(VpsProvider):
     @staticmethod
     def _clean_input(data: ServerInput) -> dict:
         values = data.model_dump()
-        for key in (
-            "name", "host", "region", "provider", "operating_system", "cpu_model", "notes"
-        ):
-            values[key] = values[key].strip()
+        for key in ("name", "host", "region", "provider", "operating_system", "cpu_model", "notes"):
+            if key in values and isinstance(values[key], str):
+                values[key] = values[key].strip()
         clean_tags = []
         seen = set()
         for tag in values["tags"]:
@@ -123,25 +122,14 @@ class PersistentVpsProvider(VpsProvider):
         values = self._clean_input(data)
         self._assert_unique(values["name"], values["host"], excluding_id=server_id)
         now = datetime.now(timezone.utc)
-        metrics = current.metrics.model_copy(update={
-            "memory_used_gb": min(current.metrics.memory_used_gb, values["memory_total_gb"]),
-            "memory_total_gb": values["memory_total_gb"],
-            "disk_used_gb": min(current.metrics.disk_used_gb, values["disk_total_gb"]),
-            "disk_total_gb": values["disk_total_gb"],
-            "collected_at": now,
-        })
         updated = current.model_copy(update={
             "name": values["name"],
             "host": values["host"],
             "region": values["region"],
             "provider": values["provider"],
-            "operating_system": values["operating_system"],
-            "cpu_model": values["cpu_model"],
-            "cpu_cores": values["cpu_cores"],
             "updated_at": now,
             "notes": values["notes"],
             "tags": values["tags"],
-            "metrics": metrics,
         })
         return self.store.update_server(updated)
 
