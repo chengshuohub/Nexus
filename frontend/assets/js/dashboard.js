@@ -158,9 +158,9 @@
       provider: value("provider"),
       operating_system: value("operating_system"),
       cpu_model: value("cpu_model"),
-      cpu_cores: Number(value("cpu_cores")),
-      memory_total_gb: Number(value("memory_total_gb")),
-      disk_total_gb: Number(value("disk_total_gb")),
+      cpu_cores: Number(value("cpu_cores")) || 1,
+      memory_total_gb: Number(value("memory_total_gb")) || 1,
+      disk_total_gb: Number(value("disk_total_gb")) || 1,
       notes: value("notes"),
       tags: value("tags").split(",").map((tag) => tag.trim()).filter(Boolean)
     };

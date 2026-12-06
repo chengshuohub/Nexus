@@ -1,6 +1,6 @@
 # VPS 管理面板
 
-一个用于本地演示的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 HTML、CSS 和原生 JavaScript。服务器配置保存到项目内的 SQLite 数据库，监控指标和历史趋势仍由模拟提供器生成；不连接真实 VPS，不使用 SSH，也不保存任何连接凭据。
+一个可通过 VPS Agent 获取真实主机指标的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 HTML、CSS 和原生 JavaScript。服务器配置默认保存到 SQLite，也支持显式切换到 MySQL。Agent 不使用 SSH，不保存密码或私钥。
 
 ## 功能
 
@@ -12,7 +12,8 @@
 - 深色响应式管理后台页面，支持查看服务器列表及详情。
 - SQLite 与 SQLAlchemy 数据提供器共享服务器、应用元数据和监控历史访问接口。
 - 默认使用 SQLite；MySQL Provider 可显式选择，但不会自动建表或运行 Alembic 迁移。
-- VPS Agent 可通过一次性 Token 上报真实硬件信息、心跳和资源指标；未上报时页面继续显示模拟历史。
+- VPS Agent 可通过一次性 Token 上报真实硬件信息、心跳和资源指标；Agent 上报后，详情页显示真实 CPU、内存、磁盘、系统和在线状态。
+- 地区、服务商、操作系统、CPU 型号及容量字段属于探测数据，在管理表单中只读，不能手动覆盖；Agent 未上报时显示“等待 Agent 上报”。
 
 ## 环境
 
@@ -21,16 +22,18 @@
 
 ## 启动
 
-在项目根目录运行：
+在项目根目录运行（不会自动安装依赖）：
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-uvicorn backend.app.main:app --reload
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
 然后打开 <http://127.0.0.1:8000>。交互式 API 文档位于 <http://127.0.0.1:8000/docs>。
+
+开发调试可追加 `--reload`。公网部署时请使用反向代理或 Tailscale，不要把开发服务器直接暴露到互联网。
 
 从总览点击服务器进入详情页，也可以直接访问 `http://127.0.0.1:8000/servers/{server_id}`，例如 `/servers/vps-sg-01`。详情页使用确定性生成的模拟历史监控数据，不连接真实服务器。
 
@@ -80,6 +83,42 @@ python3 agent/vps_agent.py
 ```
 
 Agent 通过 `/api/agents/heartbeat` 上报操作系统、CPU、内存、磁盘和网络指标；Token 无效时请求会被拒绝。当前 Agent 使用 Linux `/proc` 和磁盘 API，不保存 SSH 密码或私钥。
+
+#### 在远程 Linux VPS 上运行
+
+先在面板中创建服务器并复制公网 IP，然后在面板 API 生成一次性 Token。Token 只显示一次，泄露后应重新生成。远程 VPS 上执行：
+
+```bash
+git clone https://github.com/chengshuohub/vps-panel.git
+cd vps-panel
+export VPS_PANEL_URL=http://<面板的可访问地址>:8000
+export VPS_AGENT_SERVER_ID=<服务器 ID>
+export VPS_AGENT_TOKEN=<一次性 Token>
+python3 agent/vps_agent.py
+```
+
+确认面板可访问后，详情页刷新即可看到真实数据。Agent 进程需要持续运行；生产环境建议使用 systemd、Docker 或进程管理器托管，并通过环境文件注入 Token，禁止将 Token 提交到 Git。
+
+#### systemd 面板服务示例
+
+```ini
+[Service]
+WorkingDirectory=/opt/vps-panel
+EnvironmentFile=/opt/vps-panel/.env
+ExecStart=/opt/vps-panel/.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+```
+
+服务更新后执行：
+
+```bash
+git pull origin main
+sudo systemctl daemon-reload
+sudo systemctl restart vps-panel
+sudo journalctl -u vps-panel -n 100 --no-pager
+```
+
+不要在 README、`.env`、日志或截图中公开数据库密码和 Agent Token。
 
 ## 测试
 
