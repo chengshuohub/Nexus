@@ -6,6 +6,9 @@ import uuid
 import hashlib
 import json
 import secrets
+import ipaddress
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -183,6 +186,7 @@ class PersistentVpsProvider(VpsProvider):
         current = self.store.get_server(payload.server_id)
         if current is None:
             return None
+        region, organization = self._lookup_location(current.host)
         now = datetime.now(timezone.utc)
         metrics = Metrics(
             cpu_percent=payload.cpu_percent,
@@ -195,6 +199,8 @@ class PersistentVpsProvider(VpsProvider):
             collected_at=now,
         )
         updated = current.model_copy(update={
+            "region": region or current.region,
+            "provider": organization or current.provider,
             "operating_system": payload.operating_system,
             "cpu_model": payload.cpu_model,
             "cpu_cores": payload.cpu_cores,
@@ -212,6 +218,28 @@ class PersistentVpsProvider(VpsProvider):
             json.dumps({"last_seen": now.isoformat(), "version": payload.agent_version}),
         )
         return now
+
+    @staticmethod
+    def _lookup_location(host: str):
+        """Best-effort public-IP lookup; heartbeat ingestion never depends on it."""
+        try:
+            address = ipaddress.ip_address(host)
+            if address.is_private or address.is_loopback or address.is_reserved:
+                return None, None
+            url = "https://ipwho.is/{}".format(urllib.parse.quote(host, safe=""))
+            request = urllib.request.Request(url, headers={"Accept": "application/json"})
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(request, timeout=3) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            if not data.get("success", True):
+                return None, None
+            country = data.get("country") or ""
+            city = data.get("city") or ""
+            region = " · ".join(part for part in (country, city) if part) or "未知"
+            organization = data.get("connection", {}).get("org") or data.get("connection", {}).get("isp")
+            return region, organization or "未知"
+        except Exception:
+            return None, None
 
     def record_history(self, server_id: str, metrics: Metrics, source: str = "agent") -> bool:
         self.initialize()
@@ -244,7 +272,9 @@ class PersistentVpsProvider(VpsProvider):
         end_at = datetime.fromtimestamp(end_epoch, timezone.utc)
         stored = self.store.list_history(server_id, start_at, end_at)
         if not stored:
-            return generate_history(server_id, range_key, self._history_anchor_epoch)
+            if self._seed_enabled:
+                return generate_history(server_id, range_key, self._history_anchor_epoch)
+            return HistoryResponse(server_id=server_id, range=range_key, points=[])
 
         def percent(used: float, total: float) -> float:
             return round((used / total) * 100.0, 1) if total > 0 else 0.0

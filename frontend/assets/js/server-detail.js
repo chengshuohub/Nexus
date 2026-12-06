@@ -15,6 +15,14 @@
     const number = Number(value);
     return Number.isFinite(number) ? number : 0;
   };
+  const formatRate = (value) => {
+    const number = Math.max(0, safeNumber(value));
+    const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+    let index = 0;
+    let scaled = number * 1048576;
+    while (scaled >= 1024 && index < units.length - 1) { scaled /= 1024; index += 1; }
+    return { value: scaled.toFixed(index ? 2 : 0), unit: units[index] };
+  };
   const formatDate = (value) => {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
@@ -60,8 +68,12 @@
     setText("cpu-core-caption", `${safeNumber(server.cpu_cores)} 核`);
     setText("memory-capacity", `${safeNumber(metrics.memory_used_gb).toFixed(1)} / ${safeNumber(metrics.memory_total_gb).toFixed(1)} GB`);
     setText("disk-capacity", `${safeNumber(metrics.disk_used_gb).toFixed(1)} / ${safeNumber(metrics.disk_total_gb).toFixed(1)} GB`);
-    setText("upload-speed", safeNumber(metrics.network_upload_mb_s).toFixed(2));
-    setText("download-speed", safeNumber(metrics.network_download_mb_s).toFixed(2));
+    const upload = formatRate(metrics.network_upload_mb_s);
+    const download = formatRate(metrics.network_download_mb_s);
+    setText("upload-speed", upload.value);
+    setText("download-speed", download.value);
+    setText("upload-unit", upload.unit);
+    setText("download-unit", download.unit);
     setText("collected-at", formatDate(metrics.collected_at));
     setText("server-host", server.host || "—");
     setText("server-region", server.region || "—");
@@ -105,7 +117,12 @@
 
   function renderHistory(history) {
     const points = history.points || [];
-    if (!points.length) throw new Error("所选时间范围暂无历史数据。");
+    if (!points.length) {
+      ["cpu-chart", "memory-chart", "disk-chart", "network-chart"].forEach((id) => {
+        document.getElementById(id).innerHTML = '<div class="empty-state">该时间范围暂无 Agent 采样记录</div>';
+      });
+      return;
+    }
     drawChart("cpu-chart", points, [{ key: "cpu_percent", className: "line-violet" }], currentRange, 100);
     drawChart("memory-chart", points, [{ key: "memory_percent", className: "line-blue" }], currentRange, 100);
     drawChart("disk-chart", points, [{ key: "disk_percent", className: "line-amber" }], currentRange, 100);
