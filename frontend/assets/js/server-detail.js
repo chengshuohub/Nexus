@@ -90,6 +90,12 @@
     currentServer = server;
   }
 
+  function fillServerSwitch(servers) {
+    const select = document.getElementById("server-switch");
+    select.innerHTML = servers.map((server) => `<option value="${server.id}">${server.status === "online" ? "●" : "○"} ${server.name}</option>`).join("");
+    select.value = serverId;
+  }
+
   function drawChart(elementId, points, series, range, fixedMaximum) {
     const element = document.getElementById(elementId);
     const width = 760;
@@ -149,8 +155,9 @@
     refreshButton.disabled = true;
     errorBox.hidden = true;
     try {
-      const server = await window.VpsApi.server(serverId);
+      const [server, servers] = await Promise.all([window.VpsApi.server(serverId), window.VpsApi.servers()]);
       renderServer(server);
+      fillServerSwitch(servers);
       await loadHistory();
     } catch (error) {
       showError(error.message.includes("404") ? "没有找到这台服务器。请返回总览并选择有效的服务器。" : `无法加载服务器信息：${error.message}`);
@@ -159,6 +166,9 @@
   }
 
   document.getElementById("detail-refresh").addEventListener("click", loadPage);
+  document.getElementById("server-switch").addEventListener("change", (event) => {
+    window.location.assign(`/servers/${encodeURIComponent(event.target.value)}`);
+  });
   rangeButtons.forEach((button) => button.addEventListener("click", async () => {
     currentRange = button.dataset.range;
     rangeButtons.forEach((item) => item.classList.toggle("active", item === button));
