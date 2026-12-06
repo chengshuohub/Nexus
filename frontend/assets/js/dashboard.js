@@ -124,7 +124,8 @@
   }
 
   function setFormValue(name, value) {
-    serverForm.elements.namedItem(name).value = value;
+    const field = serverForm.elements.namedItem(name);
+    if (field) field.value = value == null ? "" : value;
   }
 
   function openServerForm(server) {
