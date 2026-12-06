@@ -13,7 +13,7 @@ from backend.app.database import dispose_engine
 from backend.app.db import DuplicateServerError
 from backend.app.providers.factory import DEFAULT_SQLITE_PATH, build_provider
 from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
-from backend.app.schemas import DashboardSummary, HistoryResponse, Metrics, Server, ServerCreate, ServerUpdate
+from backend.app.schemas import AgentHeartbeat, AgentHeartbeatResponse, AgentTokenResponse, DashboardSummary, HistoryResponse, Metrics, Server, ServerCreate, ServerUpdate
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -123,6 +123,24 @@ def delete_server(server_id: str) -> dict:
     if not provider.delete_server(server_id):
         raise HTTPException(status_code=404, detail="Server not found")
     return {"id": server_id, "deleted": True}
+
+
+@app.post("/api/servers/{server_id}/agent-token", response_model=AgentTokenResponse)
+def issue_agent_token(server_id: str) -> AgentTokenResponse:
+    token = provider.issue_agent_token(server_id) if hasattr(provider, "issue_agent_token") else None
+    if token is None:
+        raise HTTPException(status_code=404, detail="Server not found")
+    return AgentTokenResponse(server_id=server_id, token=token, message="Token 仅显示一次，请保存到 Agent 安全配置中")
+
+
+@app.post("/api/agents/heartbeat", response_model=AgentHeartbeatResponse)
+def agent_heartbeat(payload: AgentHeartbeat) -> AgentHeartbeatResponse:
+    if not hasattr(provider, "accept_agent_heartbeat"):
+        raise HTTPException(status_code=503, detail="Agent provider is unavailable")
+    collected_at = provider.accept_agent_heartbeat(payload)
+    if collected_at is None:
+        raise HTTPException(status_code=401, detail="Invalid Agent token or server")
+    return AgentHeartbeatResponse(server_id=payload.server_id, accepted=True, collected_at=collected_at)
 
 
 @app.get("/api/servers/{server_id}/metrics/latest", response_model=Metrics)

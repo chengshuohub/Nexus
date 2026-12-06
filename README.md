@@ -12,6 +12,7 @@
 - 深色响应式管理后台页面，支持查看服务器列表及详情。
 - SQLite 与 SQLAlchemy 数据提供器共享服务器、应用元数据和监控历史访问接口。
 - 默认使用 SQLite；MySQL Provider 可显式选择，但不会自动建表或运行 Alembic 迁移。
+- VPS Agent 可通过一次性 Token 上报真实硬件信息、心跳和资源指标；未上报时页面继续显示模拟历史。
 
 ## 环境
 
@@ -60,6 +61,25 @@ SQLite 的旧服务器记录会通过增量初始化补齐排序字段和监控�
 - `GET /health`：应用健康状态。
 
 网络上传和下载速率分别以 MB/s 返回和显示。
+
+### VPS Agent
+
+为已创建服务器生成一次性 Agent Token：
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/servers/<server_id>/agent-token
+```
+
+Token 只在响应中显示一次，服务端只保存哈希。不要将 Token 写入 Git 或日志。在 Linux VPS 上复制 `agent/vps_agent.py`，设置以下环境变量后运行：
+
+```bash
+export VPS_PANEL_URL=https://your-panel.example.com
+export VPS_AGENT_SERVER_ID=<server_id>
+export VPS_AGENT_TOKEN=<one-time-token>
+python3 agent/vps_agent.py
+```
+
+Agent 通过 `/api/agents/heartbeat` 上报操作系统、CPU、内存、磁盘和网络指标；Token 无效时请求会被拒绝。当前 Agent 使用 Linux `/proc` 和磁盘 API，不保存 SSH 密码或私钥。
 
 ## 测试
 

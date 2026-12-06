@@ -81,3 +81,32 @@ class HistoryResponse(BaseModel):
     server_id: str
     range: Literal["1h", "6h", "24h", "7d"]
     points: list[HistoryPoint]
+
+
+class AgentTokenResponse(BaseModel):
+    server_id: str
+    token: str
+    message: str
+
+
+class AgentHeartbeat(BaseModel):
+    server_id: str
+    token: str
+    cpu_percent: float = Field(ge=0, le=100)
+    memory_used_gb: float = Field(ge=0)
+    memory_total_gb: float = Field(gt=0)
+    disk_used_gb: float = Field(ge=0)
+    disk_total_gb: float = Field(gt=0)
+    network_upload_mb_s: float = Field(ge=0)
+    network_download_mb_s: float = Field(ge=0)
+    operating_system: str = Field(min_length=1, max_length=160)
+    cpu_model: str = Field(min_length=1, max_length=160)
+    cpu_cores: int = Field(ge=1, le=1024)
+    agent_version: str = Field(default="unknown", max_length=32)
+    uptime: str = Field(default="unknown", max_length=64)
+
+
+class AgentHeartbeatResponse(BaseModel):
+    server_id: str
+    accepted: bool
+    collected_at: datetime

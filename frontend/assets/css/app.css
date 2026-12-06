@@ -15,3 +15,7 @@
 .server-info-item.info-wide{grid-column:span 2}.server-info-item.info-wide strong{white-space:pre-wrap}
 @media(max-width:900px){.panel-tools{justify-content:flex-start}.panel-heading{align-items:flex-start}.management-footer{justify-content:space-between}}
 @media(max-width:720px){.panel-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}.panel-tools .search-box{grid-column:1/-1;width:auto}.panel-tools .add-server-button{grid-column:1/-1}.management-footer{align-items:flex-start;justify-content:space-between}.management-footer>.mock-note{width:100%}.form-grid{grid-template-columns:1fr}.form-wide{grid-column:auto}.management-dialog{padding:21px 16px}.management-dialog-heading h2{font-size:16px}}
+/* Agent-discovered fields keep the Nexus dark theme while remaining visibly locked. */
+.form-grid select{width:100%;border:1px solid #29364c;border-radius:6px;background:#0d1626;color:#e0e7f1;padding:9px 10px;font:11px 'DM Sans',sans-serif;outline:none;color-scheme:dark}
+.form-grid select:disabled{opacity:1;color:#9da9bb;background:#141e31;border-color:#29364c;cursor:not-allowed}
+.form-grid input[readonly]{color:#aeb9c9;background:#141e31;border-color:#29364c;cursor:not-allowed}

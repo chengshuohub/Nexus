@@ -188,7 +188,11 @@
     submit.disabled = true;
     try {
       if (editingId) await window.VpsApi.updateServer(editingId, payload);
-      else await window.VpsApi.createServer(payload);
+      else {
+        const created = await window.VpsApi.createServer(payload);
+        const token = await window.VpsApi.issueAgentToken(created.id);
+        window.prompt("请复制一次性 Agent Token，并部署到 VPS。关闭后无法再次查看。", token.token);
+      }
       formDialog.close();
       currentPage = 1;
       await loadData();

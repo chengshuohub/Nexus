@@ -232,3 +232,29 @@ def test_sql_like_input_is_stored_as_data() -> None:
     assert response.status_code == 201
     assert client.get("/api/servers/{}".format(response.json()["id"])).json()["name"] == payload["name"]
     assert len(client.get("/api/servers").json()) == 4
+
+
+def test_agent_token_and_heartbeat_store_real_metrics() -> None:
+    created = client.post("/api/servers", json=server_payload()).json()
+    token_response = client.post("/api/servers/{}/agent-token".format(created["id"]))
+    assert token_response.status_code == 200
+    token = token_response.json()["token"]
+    heartbeat = client.post("/api/agents/heartbeat", json={
+        "server_id": created["id"], "token": token,
+        "cpu_percent": 42.5, "memory_used_gb": 3.0, "memory_total_gb": 8.0,
+        "disk_used_gb": 40.0, "disk_total_gb": 120.0,
+        "network_upload_mb_s": 1.2, "network_download_mb_s": 8.4,
+        "operating_system": "Ubuntu 24.04.3 LTS", "cpu_model": "Agent CPU",
+        "cpu_cores": 4, "agent_version": "0.1.0", "uptime": "2h",
+    })
+    assert heartbeat.status_code == 200
+    detail = client.get("/api/servers/{}".format(created["id"])).json()
+    assert detail["status"] == "online"
+    assert detail["operating_system"] == "Ubuntu 24.04.3 LTS"
+    assert detail["metrics"]["cpu_percent"] == 42.5
+    assert client.post("/api/agents/heartbeat", json={
+        "server_id": created["id"], "token": "wrong", "cpu_percent": 1,
+        "memory_used_gb": 1, "memory_total_gb": 2, "disk_used_gb": 1,
+        "disk_total_gb": 2, "network_upload_mb_s": 0, "network_download_mb_s": 0,
+        "operating_system": "Linux", "cpu_model": "CPU", "cpu_cores": 1,
+    }).status_code == 401

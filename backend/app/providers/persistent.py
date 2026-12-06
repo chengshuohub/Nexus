@@ -3,6 +3,9 @@
 import time
 import unicodedata
 import uuid
+import hashlib
+import json
+import secrets
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -150,6 +153,65 @@ class PersistentVpsProvider(VpsProvider):
     def set_metadata(self, key: str, value: str) -> None:
         self.initialize()
         self.store.set_metadata(key, value)
+
+    def issue_agent_token(self, server_id: str) -> Optional[str]:
+        self.initialize()
+        if self.store.get_server(server_id) is None:
+            return None
+        token = secrets.token_urlsafe(32)
+        self.store.set_metadata(
+            "agent:" + server_id,
+            json.dumps({"token_hash": hashlib.sha256(token.encode()).hexdigest(), "version": "1"}),
+        )
+        return token
+
+    def _agent_authorized(self, server_id: str, token: str) -> bool:
+        record = self.store.get_metadata("agent:" + server_id)
+        if not record:
+            return False
+        try:
+            expected = json.loads(record)["token_hash"]
+        except (ValueError, KeyError, TypeError):
+            return False
+        actual = hashlib.sha256(token.encode()).hexdigest()
+        return secrets.compare_digest(actual, expected)
+
+    def accept_agent_heartbeat(self, payload) -> Optional[datetime]:
+        self.initialize()
+        if not self._agent_authorized(payload.server_id, payload.token):
+            return None
+        current = self.store.get_server(payload.server_id)
+        if current is None:
+            return None
+        now = datetime.now(timezone.utc)
+        metrics = Metrics(
+            cpu_percent=payload.cpu_percent,
+            memory_used_gb=payload.memory_used_gb,
+            memory_total_gb=payload.memory_total_gb,
+            disk_used_gb=payload.disk_used_gb,
+            disk_total_gb=payload.disk_total_gb,
+            network_upload_mb_s=payload.network_upload_mb_s,
+            network_download_mb_s=payload.network_download_mb_s,
+            collected_at=now,
+        )
+        updated = current.model_copy(update={
+            "operating_system": payload.operating_system,
+            "cpu_model": payload.cpu_model,
+            "cpu_cores": payload.cpu_cores,
+            "status": "online",
+            "uptime": payload.uptime,
+            "updated_at": now,
+            "metrics": metrics,
+        })
+        self.store.update_server(updated)
+        self.store.insert_history(StoredMonitoringSample(
+            server_id=payload.server_id, sampled_at=now, metrics=metrics, source="agent"
+        ))
+        self.store.set_metadata(
+            "agent-status:" + payload.server_id,
+            json.dumps({"last_seen": now.isoformat(), "version": payload.agent_version}),
+        )
+        return now
 
     def record_history(self, server_id: str, metrics: Metrics, source: str = "agent") -> bool:
         self.initialize()
