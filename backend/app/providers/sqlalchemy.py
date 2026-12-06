@@ -26,6 +26,19 @@ class SQLAlchemyServerProvider:
             return self.session_factory
         return self.session_factory()
 
+    @staticmethod
+    def _is_duplicate_key_error(error: IntegrityError) -> bool:
+        original = getattr(error, "orig", error)
+        args = getattr(original, "args", ())
+        if args and args[0] in (1062, 23505):
+            return True
+        message = str(original).lower()
+        return (
+            "duplicate entry" in message
+            or "unique constraint failed" in message
+            or "duplicate key value violates unique constraint" in message
+        )
+
     def _session(self):
         return self._factory()()
 
@@ -136,7 +149,9 @@ class SQLAlchemyServerProvider:
                         setattr(row, key, value)
             return server
         except IntegrityError as error:
-            raise DuplicateServerError from error
+            if self._is_duplicate_key_error(error):
+                raise DuplicateServerError from error
+            raise
 
     def delete_server(self, server_id: str) -> bool:
         with self._factory().begin() as session:

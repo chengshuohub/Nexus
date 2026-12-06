@@ -172,6 +172,12 @@ class PersistentVpsProvider(VpsProvider):
         normalized = (value or "").strip()
         return normalized in ("", "未知", "等待 Agent 探测", "等待 Agent 上报")
 
+    @staticmethod
+    def _location_string(value: Optional[str], fallback: str) -> str:
+        if isinstance(value, str) and value.strip():
+            return value
+        return fallback
+
     def accept_agent_heartbeat(self, payload) -> Optional[datetime]:
         self.initialize()
         if not self._agent_authorized(payload.server_id, payload.token):
@@ -179,8 +185,8 @@ class PersistentVpsProvider(VpsProvider):
         current = self.store.get_server(payload.server_id)
         if current is None:
             return None
-        region = current.region
-        provider = current.provider
+        region = self._location_string(current.region, "未知")
+        provider = self._location_string(current.provider, "")
         if self._needs_location_lookup(region) or self._needs_location_lookup(provider):
             looked_up_region, looked_up_provider = self._lookup_location(current.host)
             if self._needs_location_lookup(region) and not self._needs_location_lookup(looked_up_region):
@@ -199,8 +205,8 @@ class PersistentVpsProvider(VpsProvider):
             collected_at=now,
         )
         updated = current.model_copy(update={
-            "region": region,
-            "provider": provider,
+            "region": self._location_string(region, "未知"),
+            "provider": self._location_string(provider, ""),
             "operating_system": payload.operating_system,
             "cpu_model": payload.cpu_model,
             "cpu_cores": payload.cpu_cores,
