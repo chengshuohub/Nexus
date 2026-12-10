@@ -36,6 +36,7 @@ window.VpsApi = (() => {
   function errorMessage(payload, status) {
     const m = msg();
     const detail = String((payload && payload.detail) || "");
+    if (status === 401 && detail.includes("totp")) return "totp";
     if (status === 401) return detail.includes("Incorrect") ? m.wrongPassword : m.sessionExpired;
     if (status === 403) return detail.includes("Registration") ? m.registrationClosed : m.forbidden;
     if (status === 404) return m.notFound;
