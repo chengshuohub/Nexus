@@ -289,3 +289,21 @@ html[data-theme="swiss"] .panel,html[data-theme="swiss"] .chart-card{box-shadow:
 html[data-theme="enterprise"] .user-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 html[data-theme="enterprise"] .user-chip .btn{width:auto;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
 html[data-theme="enterprise"] .role-badge{white-space:nowrap}
+
+/* 独立模板：企业后台侧边菜单 */
+.side-menu{display:flex;flex-direction:column;gap:6px;width:100%;margin:6px 0 14px}
+.side-item{text-align:left;padding:11px 14px;border-radius:10px;border:none;background:transparent;color:rgba(255,255,255,.78);cursor:pointer;font-size:14px}
+.side-item:hover{background:rgba(255,255,255,.1);color:#fff}
+.side-item.active{background:#f6821f;color:#fff;font-weight:700}
+/* 独立模板：Bento 卡片网格 + 环形图 */
+.bento-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;padding:18px}
+.bento-card{border:1px solid var(--card-border);border-radius:24px;padding:20px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01))}
+.bento-card header{display:flex;justify-content:space-between;align-items:flex-start}
+.bento-region{margin:10px 0 16px;font-size:15px}
+.donuts{display:flex;justify-content:space-around;margin:6px 0 16px}
+.donut-wrap{text-align:center}
+.donut{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;margin:0 auto 8px}
+.donut span{width:62px;height:62px;border-radius:50%;background:#23242c;display:grid;place-items:center;font-weight:800;font-size:16px}
+.donut-wrap label{color:var(--muted);font-size:12px}
+.bento-card footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bento-card .row-actions{justify-content:flex-start;margin-top:14px}

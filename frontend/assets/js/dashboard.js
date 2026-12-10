@@ -155,6 +155,7 @@ const app = createApp({
       const country = region.split("·")[0].trim();
       return FLAGS[country] || "🌐";
     }
+    function donut(value, color) { const v = Math.max(0, Math.min(100, value || 0)); return `conic-gradient(${color} ${v * 3.6}deg, rgba(255,255,255,.12) 0deg)`; }
     function expiryLabel(s) {
       if (!s.expires_at) return "";
       const days = Math.ceil((new Date(s.expires_at) - Date.now()) / 86400000);
@@ -515,7 +516,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
@@ -551,6 +552,11 @@ const app = createApp({
     <header class="topbar">
       <div class="brand" @click="backToDashboard"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
+      <nav v-if="theme === 'enterprise'" class="side-menu">
+        <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">▦ 总览</button>
+        <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">▤ 服务器</button>
+        <button v-if="isAdmin" class="side-item" :class="{active: view === 'users'}" @click="openUsers">⚙ 用户与审计</button>
+      </nav>
       <button class="btn" @click="refresh">↻ 刷新</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">用户管理</button>
       <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" aria-label="切换主题">
@@ -608,6 +614,24 @@ const app = createApp({
           <button v-if="canWrite" class="btn primary" @click="openForm(null)">＋ 添加服务器</button>
         </div>
         <div v-if="!filtered.length" class="empty">没有符合条件的服务器</div>
+        <div v-else-if="theme === 'bento'" class="bento-grid">
+          <article v-for="s in paged" :key="s.id" class="bento-card clickable" @click="openDetail(s)">
+            <header><div><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></div>
+              <span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></header>
+            <div class="bento-region">{{ regionLabel(s.region) }}</div>
+            <div class="donuts">
+              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? s.metrics.cpu_percent : 0, '#a78bfa')}"><span>{{ s.status === 'online' ? Math.round(s.metrics.cpu_percent) + '%' : '—' }}</span></div><label>CPU</label></div>
+              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) : 0, '#38bdf8')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb)) + '%' : '—' }}</span></div><label>内存</label></div>
+              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0, '#34d399')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb)) + '%' : '—' }}</span></div><label>磁盘</label></div>
+            </div>
+            <footer><span class="sub">{{ s.cpu_cores }} vCPU · {{ s.metrics.memory_total_gb.toFixed(1) }} GB · {{ s.metrics.disk_total_gb.toFixed(1) }} GB</span>
+              <span class="sub expiry" v-if="s.expires_at">⏰ {{ expiryLabel(s) }}</span></footer>
+            <div class="row-actions" v-if="canWrite" @click.stop>
+              <button class="btn small" @click="openForm(s)">编辑</button>
+              <button class="btn small danger" @click="removeServer(s)">删除</button>
+            </div>
+          </article>
+        </div>
         <table v-else>
           <thead><tr><th>服务器</th><th>状态</th><th class="hide-mobile">配置</th>
             <th>CPU</th><th class="hide-mobile">内存</th><th class="hide-mobile">磁盘</th>
