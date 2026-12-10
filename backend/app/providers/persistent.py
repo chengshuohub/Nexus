@@ -430,7 +430,12 @@ class PersistentVpsProvider(VpsProvider):
             days = json.loads(raw) if raw else {}
         except ValueError:
             days = {}
-        days[now.date().isoformat()] = {"rx": rx, "tx": tx}
+        today = now.date().isoformat()
+        existing = days.get(today) or {}
+        days[today] = {
+            "rx": rx, "tx": tx,
+            "rx0": existing.get("rx0", rx), "tx0": existing.get("tx0", tx),
+        }
         for old in sorted(days)[:-400]:
             del days[old]
         self.store.set_metadata(key, json.dumps(days))
@@ -450,17 +455,18 @@ class PersistentVpsProvider(VpsProvider):
         except ValueError:
             days = {}
         months = {}
-        previous = None
         for day in sorted(days):
             current = days[day]
-            if previous is not None:
-                month = day[:7]
-                entry = months.setdefault(month, {"month": month, "download_gb": 0.0, "upload_gb": 0.0})
-                entry["download_gb"] += max(0.0, current["rx"] - previous["rx"]) \
-                    if current["rx"] >= previous["rx"] else current["rx"]
-                entry["upload_gb"] += max(0.0, current["tx"] - previous["tx"]) \
-                    if current["tx"] >= previous["tx"] else current["tx"]
-            previous = current
+            month = day[:7]
+            entry = months.setdefault(month, {"month": month, "download_gb": 0.0, "upload_gb": 0.0})
+            # Intraday increase since the day's first heartbeat, so the
+            # current month shows data from day one.
+            rx0 = current.get("rx0", current["rx"])
+            tx0 = current.get("tx0", current["tx"])
+            entry["download_gb"] += max(0.0, current["rx"] - rx0) \
+                if current["rx"] >= rx0 else current["rx"]
+            entry["upload_gb"] += max(0.0, current["tx"] - tx0) \
+                if current["tx"] >= tx0 else current["tx"]
         result = [months[m] for m in sorted(months)][-12:]
         for entry in result:
             entry["download_gb"] = round(entry["download_gb"], 3)
