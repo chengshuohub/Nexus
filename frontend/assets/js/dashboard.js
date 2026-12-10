@@ -572,7 +572,6 @@ const app = createApp({
       } catch (error) { showToast(error.message); }
     }
     async function removeMonitor(monitor) {
-      if (!window.confirm(t("del") + " " + monitor.name + "?")) return;
       try {
         await VpsApi.deleteMonitor(monitor.id);
         showToast(t("toastMonitorDeleted"));
@@ -590,7 +589,6 @@ const app = createApp({
       } catch (error) { showToast(error.message); }
     }
     async function removePingCheck(check) {
-      if (!window.confirm(t("del") + " " + check.name + "?")) return;
       try {
         await VpsApi.deletePingCheck(check.id);
         showToast(t("toastPingDeleted"));
