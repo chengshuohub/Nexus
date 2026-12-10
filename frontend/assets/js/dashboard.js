@@ -66,6 +66,9 @@ const app = createApp({
     }));
 
     function showToast(message) {
+      if (message && !/[\u4e00-\u9fff]/.test(message)) {
+        message = "操作没有成功，请稍后再试";
+      }
       toast.value = message;
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { toast.value = ""; }, 2800);
@@ -321,7 +324,7 @@ const app = createApp({
       if (!window.confirm("重置“" + server.name + "”的 Agent Token？旧 Token 会立即失效。")) return;
       try {
         const result = await VpsApi.rotateAgentToken(server.id);
-        deployCommand.value = installCommand(created.id, created.agent_token);
+        deployCommand.value = installCommand(server.id, result.token);
         tokenDialog.value.showModal();
       } catch (error) { showToast(error.message); }
     }
