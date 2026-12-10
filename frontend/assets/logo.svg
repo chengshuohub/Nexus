@@ -1,9 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="22" fill="#0b1526"/>
-  <g fill="none" stroke="#2f6bff" stroke-width="17" stroke-linecap="round">
-    <path d="M50 18 A32 32 0 0 1 82 50"/>
-    <path d="M82 50 A32 32 0 0 1 50 82" transform="rotate(8 50 50)"/>
-    <path d="M50 82 A32 32 0 0 1 18 50"/>
-    <path d="M18 50 A32 32 0 0 1 50 18" transform="rotate(8 50 50)"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0b1526"/>
+  <!-- origami bird: geometric facets -->
+  <polygon points="14,42 34,18 30,42" fill="#2f6bff"/>
+  <polygon points="34,18 52,26 30,42" fill="#5b8cff"/>
+  <polygon points="30,42 52,26 44,48" fill="#1d4ed8"/>
+  <polygon points="14,42 30,42 24,52" fill="#93c5fd"/>
+  <polygon points="30,42 44,48 24,52" fill="#3b82f6"/>
+  <polygon points="34,18 40,12 42,20" fill="#dbeafe"/>
 </svg>
