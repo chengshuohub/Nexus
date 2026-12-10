@@ -249,7 +249,32 @@ def _extra_info(received, sent):
     try:
         info["processes"] = sum(1 for name in os.listdir("/proc") if name.isdigit())
     except OSError:
-        pass
+        try:
+            import subprocess
+            out = subprocess.run(["ps", "-axo", "pid="], capture_output=True, text=True, timeout=5)
+            info["processes"] = len([l for l in out.stdout.splitlines() if l.strip()])
+        except Exception:
+            pass
+    if platform.system() == "Darwin":
+        try:
+            import re, subprocess
+            out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r"total = ([\d.]+)M.*used = ([\d.]+)M", out)
+            if m:
+                info["swap_total_gb"] = round(float(m.group(1)) / 1024, 3)
+                info["swap_used_gb"] = round(float(m.group(2)) / 1024, 3)
+            vm = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+            page = 4096
+            pm = re.search(r"page size of (\d+) bytes", vm)
+            if pm:
+                page = int(pm.group(1))
+            def pages(name):
+                mm = re.search(name + r":\s+(\d+)", vm)
+                return int(mm.group(1)) * page / 1073741824 if mm else 0
+            info["memory_available_gb"] = round(pages("Pages free") + pages("Pages inactive"), 3)
+            info["memory_cached_gb"] = round(pages("Pages inactive"), 3)
+        except Exception:
+            pass
     try:
         values = {}
         with open("/proc/meminfo", encoding="utf-8") as handle:

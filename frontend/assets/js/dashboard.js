@@ -226,6 +226,8 @@ const app = createApp({
     }
 
     function chartArea(key, maxValue) {
+      const points = trend.value.points || [];
+      if (points.length < 2) return "";
       const pts = chartPoints(key, maxValue);
       return pts ? "0,110 " + pts + " 300,110" : "";
     }
