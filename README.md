@@ -25,8 +25,8 @@
 ## Docker 一键部署（推荐）
 
 ```bash
-git clone https://github.com/chengshuohub/vps-panel.git
-cd vps-panel
+git clone https://github.com/chengshuohub/Nexus.git
+cd Nexus
 docker compose up -d
 ```
 
@@ -35,8 +35,8 @@ docker compose up -d
 ## 手动部署
 
 ```bash
-git clone https://github.com/chengshuohub/vps-panel.git
-cd vps-panel
+git clone https://github.com/chengshuohub/Nexus.git
+cd Nexus
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -147,8 +147,8 @@ Agent 通过 `/api/agents/heartbeat` 上报操作系统、CPU、内存、磁盘�
 先在面板中创建服务器并复制公网 IP，然后在面板 API 生成一次性 Token。Token 只显示一次，泄露后应重新生成。远程 VPS 上执行：
 
 ```bash
-git clone https://github.com/chengshuohub/vps-panel.git
-cd vps-panel
+git clone https://github.com/chengshuohub/Nexus.git
+cd Nexus
 export VPS_PANEL_URL=http://<面板的可访问地址>:8000
 export VPS_AGENT_SERVER_ID=<服务器 ID>
 export VPS_AGENT_TOKEN=<一次性 Token>
