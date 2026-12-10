@@ -286,3 +286,6 @@ html[data-theme="swiss"] .panel,html[data-theme="swiss"] .chart-card{box-shadow:
 @media (max-width:900px){
   html[data-theme="glass"] .stats,html[data-theme="minimal"] .stats,html[data-theme="terminal"] .stats,html[data-theme="bento"] .stats,html[data-theme="enterprise"] .stats{grid-template-columns:repeat(2,1fr)}
 }
+html[data-theme="enterprise"] .user-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html[data-theme="enterprise"] .user-chip .btn{width:auto;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+html[data-theme="enterprise"] .role-badge{white-space:nowrap}
