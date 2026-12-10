@@ -80,6 +80,29 @@ const app = createApp({
       "Latvia": "🇱🇻", "Lithuania": "🇱🇹", "Bulgaria": "🇧🇬", "Croatia": "🇭🇷",
       "Serbia": "🇷🇸", "Hungary": "🇭🇺", "Slovakia": "🇸🇰", "Slovenia": "🇸🇮"
     };
+    const COUNTRY_ZH = {
+      "United States": "美国", "Singapore": "新加坡", "China": "中国", "Japan": "日本",
+      "Hong Kong": "中国香港", "Taiwan": "中国台湾", "South Korea": "韩国", "Korea": "韩国",
+      "Germany": "德国", "United Kingdom": "英国", "France": "法国", "Netherlands": "荷兰",
+      "Canada": "加拿大", "Australia": "澳大利亚", "India": "印度", "Russia": "俄罗斯",
+      "Brazil": "巴西", "Spain": "西班牙", "Italy": "意大利", "Switzerland": "瑞士",
+      "Sweden": "瑞典", "Norway": "挪威", "Finland": "芬兰", "Poland": "波兰",
+      "Turkey": "土耳其", "Türkiye": "土耳其", "Vietnam": "越南", "Thailand": "泰国",
+      "Malaysia": "马来西亚", "Indonesia": "印度尼西亚", "Philippines": "菲律宾",
+      "Mexico": "墨西哥", "Argentina": "阿根廷", "Chile": "智利", "South Africa": "南非",
+      "Egypt": "埃及", "United Arab Emirates": "阿联酋", "Israel": "以色列",
+      "Ireland": "爱尔兰", "Austria": "奥地利", "Belgium": "比利时", "Czechia": "捷克",
+      "Denmark": "丹麦", "Portugal": "葡萄牙", "Greece": "希腊", "Romania": "罗马尼亚",
+      "Ukraine": "乌克兰", "New Zealand": "新西兰", "Iceland": "冰岛",
+      "Luxembourg": "卢森堡", "Estonia": "爱沙尼亚", "Latvia": "拉脱维亚",
+      "Lithuania": "立陶宛", "Bulgaria": "保加利亚", "Croatia": "克罗地亚",
+      "Serbia": "塞尔维亚", "Hungary": "匈牙利", "Slovakia": "斯洛伐克", "Slovenia": "斯洛文尼亚"
+    };
+    function regionLabel(region) {
+      if (!region) return "等待探测";
+      const zh = COUNTRY_ZH[region.split("·")[0].trim()];
+      return flagFor(region) + " " + region + (zh ? "（" + zh + "）" : "");
+    }
     function flagFor(region) {
       if (!region) return "🌐";
       const country = region.split("·")[0].trim();
@@ -445,7 +468,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, dashPoints, auditEntries, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
@@ -567,7 +590,7 @@ const app = createApp({
                 <span>{{ s.status === 'online' ? s.metrics.disk_used_gb.toFixed(1) + ' / ' : '' }}{{ s.metrics.disk_total_gb.toFixed(1) }} GB</span></div>
                 <div class="meter"><span :class="meterClass(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb))"
                   :style="{width: (s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0) + '%'}"></span></div></div></td>
-              <td class="hide-mobile">{{ flagFor(s.region) }} {{ s.region || '等待探测' }}</td>
+              <td class="hide-mobile">{{ regionLabel(s.region) }}</td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
                   <button class="btn small" @click="openForm(s)">编辑</button>
@@ -591,7 +614,7 @@ const app = createApp({
       <div class="page-head">
         <button class="btn" @click="backToDashboard">← 返回总览</button>
         <div><h1>{{ detail.name }}</h1>
-          <p>{{ detail.host }} · {{ flagFor(detail.region) }} {{ detail.region || '等待探测' }} ·
+          <p>{{ detail.host }} · {{ regionLabel(detail.region) }} ·
             <span class="status" :class="detail.status"><i></i>{{ STATUS_LABEL[detail.status] }}</span></p></div>
         <div class="range-group" style="margin-left:auto">
           <button v-for="r in ['1h','6h','24h','7d']" :key="r" class="btn small"
@@ -679,7 +702,7 @@ const app = createApp({
         </div>
         <div class="info-list">
           <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
-          <div><div class="k">区域</div><div class="v">{{ flagFor(detail.region) }} {{ detail.region || '—' }}</div></div>
+          <div><div class="k">区域</div><div class="v">{{ detail.region ? regionLabel(detail.region) : '—' }}</div></div>
           <div><div class="k">服务商</div><div class="v">{{ detail.provider || '—' }}</div></div>
           <div><div class="k">操作系统</div><div class="v">{{ detail.operating_system || '等待 Agent 上报' }}</div></div>
           <div><div class="k">CPU 型号</div><div class="v">{{ detail.cpu_model || '等待 Agent 上报' }}</div></div>
