@@ -277,6 +277,10 @@ class PersistentVpsProvider(VpsProvider):
             if current is None:
                 return None
             values = self._clean_input(data)
+            # host / region / provider are identity fields: not editable
+            values["host"] = current.host
+            values["region"] = current.region
+            values["provider"] = current.provider
             self._assert_unique(values["name"], values["host"], excluding_id=server_id)
             now = datetime.now(timezone.utc)
             updated = current.model_copy(update={

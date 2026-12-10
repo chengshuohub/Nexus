@@ -833,7 +833,7 @@ const app = createApp({
     <h2>{{ editing ? '编辑服务器' : '添加服务器' }}</h2>
     <form @submit.prevent="submitForm">
       <label class="field">服务器名称 *<input class="input" v-model="form.name" required maxlength="100"></label>
-      <label class="field">公网 IP *<input class="input" v-model="form.host" required maxlength="255" placeholder="例如 203.0.113.10"></label>
+      <label class="field">公网 IP *<input class="input" v-model="form.host" required maxlength="255" placeholder="例如 203.0.113.10" :disabled="!!editingId"></label>
       <template v-if="editing">
         <label class="field">所在地区<input class="input" v-model="form.region" maxlength="100"></label>
         <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100"></label>
