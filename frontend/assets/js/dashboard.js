@@ -58,11 +58,11 @@
       return `<tr data-server-id="${escapeHtml(server.id)}" tabindex="0" aria-label="查看 ${escapeHtml(server.name)} 详情">
         <td><div class="server-cell"><span class="server-glyph">▤</span><span class="server-info"><strong>${escapeHtml(server.name)}</strong><small>${escapeHtml(server.host)}</small></span></div></td>
         <td><span class="status ${statusClass(server.status)}"><i></i>${statusText(server.status)}</span></td>
-        <td><div class="config-summary"><strong>${server.cpu_cores} vCPU</strong><small>${escapeHtml(server.cpu_model)}</small><small>${metrics.memory_total_gb.toFixed(1)} GB · ${metrics.disk_total_gb.toFixed(1)} GB</small></div></td>
+        <td><div class="config-summary">${server.cpu_cores > 0 ? `<strong>${server.cpu_cores} vCPU</strong><small>${escapeHtml(server.cpu_model || "CPU 型号未知")}</small><small>${metrics.memory_total_gb.toFixed(1)} GB · ${metrics.disk_total_gb.toFixed(1)} GB</small>` : "<strong>等待 Agent 上报</strong><small>部署 Agent 后显示硬件信息</small>"}</div></td>
         <td>${metricCell(metrics.cpu_percent, 100, "%", "CPU")}</td>
         <td>${metricCell(metrics.memory_used_gb, metrics.memory_total_gb, "GB", "内存")}</td>
         <td>${metricCell(metrics.disk_used_gb, metrics.disk_total_gb, "GB", "磁盘")}</td>
-        <td class="region-cell">${escapeHtml(server.region)}</td><td class="row-actions"><button type="button" data-action="edit" data-id="${escapeHtml(server.id)}" aria-label="编辑 ${escapeHtml(server.name)}">编辑</button><button type="button" class="delete-row-button" data-action="delete" data-id="${escapeHtml(server.id)}" aria-label="删除 ${escapeHtml(server.name)}">删除</button><span>›</span></td>
+        <td class="region-cell">${escapeHtml(server.region || "等待探测")}</td><td class="row-actions"><button type="button" data-action="token" data-id="${escapeHtml(server.id)}" aria-label="重置 ${escapeHtml(server.name)} 的 Agent Token">Token</button><button type="button" data-action="edit" data-id="${escapeHtml(server.id)}" aria-label="编辑 ${escapeHtml(server.name)}">编辑</button><button type="button" class="delete-row-button" data-action="delete" data-id="${escapeHtml(server.id)}" aria-label="删除 ${escapeHtml(server.name)}">删除</button><span>›</span></td>
       </tr>`;
     }).join("");
   }
@@ -236,8 +236,22 @@
     if (!server) return;
     if (button.dataset.action === "edit") openServerForm(server);
     if (button.dataset.action === "delete") openDeleteConfirmation(server);
+    if (button.dataset.action === "token") rotateToken(server);
   }
 
+
+  async function rotateToken(server) {
+    if (!window.confirm(`重置“${server.name}”的 Agent Token？旧 Token 会立即失效，需要用新命令重新部署 Agent。`)) return;
+    try {
+      const result = await window.VpsApi.rotateAgentToken(server.id);
+      document.getElementById("agent-deploy-command").value =
+        "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
+        "export VPS_AGENT_SERVER_ID=\"" + server.id + "\"\n" +
+        "export VPS_AGENT_TOKEN=\"" + result.token + "\"\n" +
+        "python3 agent/vps_agent.py";
+      agentTokenDialog.showModal();
+    } catch (error) { showToast(error.message); }
+  }
 
   async function loadData() {
     refreshButton.disabled = true;
@@ -288,4 +302,10 @@
   document.getElementById("delete-cancel").addEventListener("click", () => deleteDialog.close());
   document.getElementById("delete-confirm").addEventListener("click", deleteSelectedServer);
   loadData();
+  // Keep the "real-time" view honest: refresh every 30s while visible and
+  // no dialog is open.
+  setInterval(() => {
+    if (document.hidden || document.querySelector("dialog[open]")) return;
+    loadData();
+  }, 30000);
 })();

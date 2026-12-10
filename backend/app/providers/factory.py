@@ -6,6 +6,7 @@ from typing import Optional
 
 from backend.app import database
 from backend.app.db import ServerDatabase
+from backend.app.providers.mock import MockVpsProvider
 from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
 from backend.app.providers.sqlite import SQLiteVpsProvider
 from backend.app.providers.base import VpsProvider
@@ -22,7 +23,8 @@ def build_provider(
     """Build a provider; SQLite stays the default and construction is offline."""
     selected = (name or os.environ.get(PROVIDER_ENV, "sqlite")).strip().lower()
     if selected == "sqlite":
-        return SQLiteVpsProvider(ServerDatabase(sqlite_path or DEFAULT_SQLITE_PATH))
+        seed = MockVpsProvider() if os.environ.get("VPS_PANEL_SEED_DEMO", "").strip().lower() in ("1", "true", "yes") else None
+        return SQLiteVpsProvider(ServerDatabase(sqlite_path or DEFAULT_SQLITE_PATH), seed_provider=seed)
     if selected == "mysql":
         def session_factory():
             return database.get_session_factory()

@@ -34,6 +34,9 @@
       ? date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })
       : date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
   };
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
   const setText = (id, value) => { document.getElementById(id).textContent = value; };
   const showError = (message) => {
     const box = document.getElementById("detail-error");
@@ -64,8 +67,8 @@
     setResource("cpu", metrics.cpu_percent, 100);
     setResource("memory", metrics.memory_used_gb, metrics.memory_total_gb);
     setResource("disk", metrics.disk_used_gb, metrics.disk_total_gb);
-    setText("cpu-model-caption", server.cpu_model || "CPU 型号未知");
-    setText("cpu-core-caption", `${safeNumber(server.cpu_cores)} 核`);
+    setText("cpu-model-caption", server.cpu_model || "等待 Agent 上报");
+    setText("cpu-core-caption", server.cpu_cores > 0 ? `${safeNumber(server.cpu_cores)} 核` : "—");
     setText("memory-capacity", `${safeNumber(metrics.memory_used_gb).toFixed(1)} / ${safeNumber(metrics.memory_total_gb).toFixed(1)} GB`);
     setText("disk-capacity", `${safeNumber(metrics.disk_used_gb).toFixed(1)} / ${safeNumber(metrics.disk_total_gb).toFixed(1)} GB`);
     const upload = formatRate(metrics.network_upload_mb_s);
@@ -79,7 +82,7 @@
     setText("server-region", server.region || "—");
     setText("server-os", server.operating_system || "—");
     setText("server-cpu-model", server.cpu_model || "—");
-    setText("server-cpu-cores", `${safeNumber(server.cpu_cores)} 核`);
+    setText("server-cpu-cores", server.cpu_cores > 0 ? `${safeNumber(server.cpu_cores)} 核` : "等待 Agent 上报");
     setText("server-memory-total", `${safeNumber(metrics.memory_total_gb).toFixed(1)} GB`);
     setText("server-disk-total", `${safeNumber(metrics.disk_total_gb).toFixed(1)} GB`);
     setText("server-created", formatDate(server.created_at));
@@ -92,7 +95,7 @@
 
   function fillServerSwitch(servers) {
     const select = document.getElementById("server-switch");
-    select.innerHTML = servers.map((server) => `<option value="${server.id}">${server.status === "online" ? "●" : "○"} ${server.name}</option>`).join("");
+    select.innerHTML = servers.map((server) => `<option value="${escapeHtml(server.id)}">${server.status === "online" ? "●" : "○"} ${escapeHtml(server.name)}</option>`).join("");
     select.value = serverId;
   }
 
@@ -143,7 +146,8 @@
     try {
       const history = await window.VpsApi.history(serverId, currentRange);
       renderHistory(history);
-      document.getElementById("detail-updated").textContent = `更新于 ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`;
+      const sourceNote = history.source === "simulated" ? "（演示模拟数据）" : "";
+      document.getElementById("detail-updated").textContent = `更新于 ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}${sourceNote}`;
     } catch (error) {
       showError(`无法加载监控趋势：${error.message}`);
     } finally { rangeButtons.forEach((button) => { button.disabled = false; }); }
@@ -181,4 +185,7 @@
     }
   });
   loadPage();
+  setInterval(() => {
+    if (!document.hidden && currentServer) loadPage();
+  }, 30000);
 })();

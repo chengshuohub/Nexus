@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -173,6 +173,21 @@ class SQLAlchemyServerProvider:
                 session.add(AppMetadataRecord(key=key, value=value))
             else:
                 row.value = value
+
+    def delete_metadata(self, key: str) -> None:
+        with self._factory().begin() as session:
+            row = session.get(AppMetadataRecord, key)
+            if row is not None:
+                session.delete(row)
+
+    def prune_history(self, before: datetime) -> int:
+        with self._factory().begin() as session:
+            result = session.execute(
+                delete(MonitoringHistoryRecord).where(
+                    MonitoringHistoryRecord.sampled_at < self._database_time(before)
+                )
+            )
+            return result.rowcount or 0
 
     def insert_history(self, sample: StoredMonitoringSample) -> None:
         metrics = sample.metrics

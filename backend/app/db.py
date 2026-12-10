@@ -25,6 +25,9 @@ class ServerDatabase:
         connection = sqlite3.connect(str(self.path), timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute("PRAGMA synchronous = NORMAL")
+        connection.execute("PRAGMA busy_timeout = 10000")
         return connection
 
     def initialize(self, seed_servers: Iterable[Server]) -> None:
@@ -255,6 +258,26 @@ class ServerDatabase:
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                     (key, value),
                 )
+        finally:
+            connection.close()
+
+    def delete_metadata(self, key: str) -> None:
+        connection = self._connect()
+        try:
+            with connection:
+                connection.execute("DELETE FROM app_metadata WHERE key = ?", (key,))
+        finally:
+            connection.close()
+
+    def prune_history(self, before: datetime) -> int:
+        connection = self._connect()
+        try:
+            with connection:
+                cursor = connection.execute(
+                    "DELETE FROM monitoring_history WHERE sampled_at < ?",
+                    (before.isoformat(),),
+                )
+                return cursor.rowcount
         finally:
             connection.close()
 

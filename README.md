@@ -8,7 +8,7 @@
 - 服务器列表和详情 API，展示运行状态、CPU、内存和磁盘用量。
 - 独立服务器详情页，显示实例配置、网络速率和模拟历史趋势。
 - 服务器配置的添加、编辑、删除、搜索、筛选及分页管理。
-- SQLite 持久化服务器信息，首次初始化时仅在服务器表为空的情况下导入模拟服务器。
+- SQLite 持久化服务器信息。默认不导入演示服务器；仅当设置 `VPS_PANEL_SEED_DEMO=1` 时，首次初始化才导入模拟服务器（趋势接口会以 `source: simulated` 标识）。
 - 深色响应式管理后台页面，支持查看服务器列表及详情。
 - SQLite 与 SQLAlchemy 数据提供器共享服务器、应用元数据和监控历史访问接口。
 - 默认使用 SQLite；MySQL Provider 可显式选择，但不会自动建表或运行 Alembic 迁移。
@@ -33,11 +33,15 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 然后打开 <http://127.0.0.1:8000>。交互式 API 文档位于 <http://127.0.0.1:8000/docs>。
 
+### 面板登录（公网部署必读）
+
+设置环境变量 `VPS_PANEL_PASSWORD` 后，面板 API 需要登录（浏览器会弹出密码输入，登录态为 7 天 HttpOnly Cookie）；Agent 心跳接口不受影响，仍用各自的 Token 鉴权。**未设置该变量时登录保护关闭**，启动日志会警告，此时只应绑定 `127.0.0.1` 或通过 Tailscale 等私网访问，绝不要直接暴露到公网。
+
 开发调试可追加 `--reload`。公网部署时请使用反向代理或 Tailscale，不要把开发服务器直接暴露到互联网。
 
 从总览点击服务器进入详情页，也可以直接访问 `http://127.0.0.1:8000/servers/{server_id}`，例如 `/servers/vps-sg-01`。详情页使用确定性生成的模拟历史监控数据，不连接真实服务器。
 
-应用启动时会在项目目录下创建 `data/servers.sqlite3`。已有服务器记录会保留；只有首次初始化且服务器表为空时才导入演示数据。项目使用 Python 内置 `sqlite3`，无需额外数据库依赖。
+应用启动时会在项目目录下创建 `data/servers.sqlite3`。已有服务器记录会保留；演示数据仅在 `VPS_PANEL_SEED_DEMO=1` 且首次初始化、服务器表为空时导入。项目使用 Python 内置 `sqlite3`，无需额外数据库依赖。
 
 如环境中尚未安装依赖，请先按你的环境管理流程安装 `requirements.txt` 中的依赖；本项目不会自行安装软件。
 
@@ -73,7 +77,7 @@ SQLite 的旧服务器记录会通过增量初始化补齐排序字段和监控�
 curl -X POST http://127.0.0.1:8000/api/servers/<server_id>/agent-token
 ```
 
-Token 只在响应中显示一次，服务端只保存哈希。不要将 Token 写入 Git 或日志。在 Linux VPS 上复制 `agent/vps_agent.py`，设置以下环境变量后运行：
+Token 只在响应中显示一次，服务端只保存哈希；重新生成会使旧 Token 立即失效，也可 `DELETE /api/servers/<server_id>/agent-token` 撤销。不要将 Token 写入 Git 或日志。在 Linux VPS 上复制 `agent/vps_agent.py`，设置以下环境变量后运行：
 
 ```bash
 export VPS_PANEL_URL=https://your-panel.example.com
@@ -105,6 +109,7 @@ python3 agent/vps_agent.py
 [Service]
 WorkingDirectory=/opt/vps-panel
 EnvironmentFile=/opt/vps-panel/.env
+# .env 中务必包含 VPS_PANEL_PASSWORD=<强密码>，否则面板无登录保护
 ExecStart=/opt/vps-panel/.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 Restart=always
 ```
@@ -125,6 +130,7 @@ sudo journalctl -u vps-panel -n 100 --no-pager
 在项目根目录运行：
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
@@ -141,3 +147,11 @@ python -m pytest backend/integration_tests/test_mysql_migrations.py -v
 ```
 
 测试中的故障注入使用独立临时数据库，用于确认 MySQL DDL 部分提交后必须停止重试并保留现场。不要对正式数据库设置该测试变量。
+
+
+## 运行行为说明
+
+- **离线判定**：Agent 超过 `VPS_PANEL_OFFLINE_AFTER_SECONDS`（默认 180 秒）未上报，服务器自动显示为离线。
+- **历史数据**：心跳采样保留 `VPS_PANEL_HISTORY_RETENTION_DAYS`（默认 30 天），超期自动清理；趋势接口按时间桶降采样返回平均值。
+- **地区/服务商探测**：地区或服务商为空时，后台异步通过 ipwho.is 查询公网 IP 归属（每天最多一次，不阻塞心跳）；设置 `VPS_PANEL_GEOIP=0` 可关闭，避免把服务器 IP 发给第三方。
+- **并发**：心跳与编辑在进程内串行化，请以单 worker 运行 uvicorn。

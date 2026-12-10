@@ -47,4 +47,4 @@ def generate_history(
             network_download_mb_s=round(download, 2),
         ))
 
-    return HistoryResponse(server_id=server_id, range=range_key, points=points)
+    return HistoryResponse(server_id=server_id, range=range_key, points=points, source="simulated")

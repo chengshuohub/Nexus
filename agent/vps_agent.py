@@ -126,19 +126,83 @@ def _darwin_network_bytes():
     return 0, 0
 
 
+def _linux_default_interface():
+    try:
+        with open("/proc/net/route", "r", encoding="utf-8") as handle:
+            next(handle)
+            for line in handle:
+                fields = line.split()
+                if len(fields) >= 2 and fields[1] == "00000000":
+                    return fields[0]
+    except (OSError, StopIteration):
+        pass
+    return None
+
+
 def _network_bytes():
     if sys.platform == "darwin":
         return _darwin_network_bytes()
-    received = sent = 0
+    counters = {}
     with open("/proc/net/dev", "r", encoding="utf-8") as handle:
         for line in handle:
             if ":" not in line:
                 continue
-            values = line.split(":", 1)[1].split()
+            name, _, rest = line.partition(":")
+            values = rest.split()
             if len(values) >= 9:
-                received += int(values[0])
-                sent += int(values[8])
+                counters[name.strip()] = (int(values[0]), int(values[8]))
+    # Prefer the default-route interface; summing every interface double
+    # counts loopback, Docker bridges and veth pairs.
+    interface = _linux_default_interface()
+    if interface in counters:
+        return counters[interface]
+    excluded = ("lo", "docker", "veth", "br-", "virbr")
+    received = sent = 0
+    for name, (rx, tx) in counters.items():
+        if name.startswith(excluded):
+            continue
+        received += rx
+        sent += tx
     return received, sent
+
+
+def _linux_cpu_model():
+    try:
+        with open("/proc/cpuinfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                key, separator, value = line.partition(":")
+                if separator and key.strip() in ("model name", "Hardware") and value.strip():
+                    return value.strip()[:160]
+    except OSError:
+        pass
+    return platform.machine() or "unknown"
+
+
+def _format_uptime(seconds):
+    seconds = int(seconds)
+    days, remainder = divmod(seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
+    if days:
+        return "{}d {}h".format(days, hours)
+    if hours:
+        return "{}h {}m".format(hours, minutes)
+    return "{}m".format(minutes)
+
+
+def _uptime():
+    try:
+        if sys.platform == "darwin":
+            output = _command_output("sysctl", "-n", "kern.boottime")
+            match = re.search(r"sec\s*=\s*(\d+)", output)
+            if match:
+                return _format_uptime(time.time() - int(match.group(1)))
+        else:
+            with open("/proc/uptime", "r", encoding="utf-8") as handle:
+                return _format_uptime(float(handle.read().split()[0]))
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    return "unknown"
 
 
 def _cpu_percent(previous):
@@ -172,7 +236,7 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
     else:
         cpu, previous_cpu = _cpu_percent(previous_cpu)
         memory_used, memory_total = _memory_gb()
-        cpu_model = platform.processor() or "unknown"
+        cpu_model = _linux_cpu_model()
         cpu_cores = os.cpu_count() or 1
     disk = shutil.disk_usage("/")
     received, sent = _network_bytes()
@@ -192,8 +256,8 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
         "operating_system": "{} {}".format(platform.system(), platform.release()),
         "cpu_model": cpu_model,
         "cpu_cores": cpu_cores,
-        "agent_version": "0.1.0",
-        "uptime": "unknown",
+        "agent_version": "0.2.0",
+        "uptime": _uptime(),
     }, previous_cpu, (received, sent)
 
 
@@ -214,6 +278,19 @@ def send(payload):
 
 
 def main():
+    missing = [name for name in ("VPS_PANEL_URL", "VPS_AGENT_SERVER_ID", "VPS_AGENT_TOKEN")
+               if not os.environ.get(name)]
+    if missing:
+        logging.error("Missing required environment variables: %s", ", ".join(missing))
+        return 2
+    panel_url = os.environ["VPS_PANEL_URL"]
+    if panel_url.startswith("http://") and not any(
+        host in panel_url for host in ("127.0.0.1", "localhost", "[::1]")
+    ):
+        logging.warning(
+            "VPS_PANEL_URL uses plain HTTP: the Agent token travels unencrypted. "
+            "Use HTTPS or a private network (e.g. Tailscale) in production."
+        )
     interval = max(5, int(os.environ.get("VPS_AGENT_INTERVAL", "30")))
     previous_cpu = None
     previous_network = None
@@ -221,15 +298,19 @@ def main():
     logging.info("VPS Agent started")
     while True:
         now = time.monotonic()
-        payload, previous_cpu, previous_network = collect(previous_cpu, previous_network, now - previous_at)
-        previous_at = now
         try:
+            payload, previous_cpu, previous_network = collect(
+                previous_cpu, previous_network, now - previous_at
+            )
+            previous_at = now
             send(payload)
             logging.info("Heartbeat accepted for %s", payload["server_id"])
         except Exception as error:
+            # A transient collection or network failure must not kill the Agent.
             logging.error("Heartbeat failed: %s", error)
         time.sleep(interval)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

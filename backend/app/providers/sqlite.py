@@ -8,7 +8,11 @@ from backend.app.providers.persistent import PersistentVpsProvider
 
 
 class SQLiteVpsProvider(PersistentVpsProvider):
-    """Persist VPS data in SQLite and seed demo rows only on an empty store."""
+    """Persist VPS data in SQLite.
+
+    Demo servers are only seeded when a seed provider is passed explicitly;
+    a plain deployment starts with an empty inventory.
+    """
 
     def __init__(
         self,
@@ -16,4 +20,4 @@ class SQLiteVpsProvider(PersistentVpsProvider):
         seed_provider: Optional[MockVpsProvider] = None,
     ) -> None:
         self.database = database
-        super().__init__(database, seed_provider or MockVpsProvider())
+        super().__init__(database, seed_provider)

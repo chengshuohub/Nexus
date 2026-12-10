@@ -1,22 +1,31 @@
 """Shared application behavior for persistent VPS data providers."""
 
+import hashlib
+import ipaddress
+import json
+import os
+import secrets
+import threading
 import time
 import unicodedata
-import uuid
-import hashlib
-import json
-import secrets
-import ipaddress
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
-from typing import List, Optional
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional, Tuple
 
 from backend.app.db import DuplicateServerError
 from backend.app.providers.base import ServerStore, StoredMonitoringSample, VpsProvider
 from backend.app.providers.history import HISTORY_RANGES, generate_history
 from backend.app.providers.mock import MockVpsProvider
 from backend.app.schemas import HistoryPoint, HistoryResponse, Metrics, Server, ServerInput
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, "") or default)
+    except ValueError:
+        return default
 
 
 class PersistentVpsProvider(VpsProvider):
@@ -28,24 +37,46 @@ class PersistentVpsProvider(VpsProvider):
         seed_provider: Optional[MockVpsProvider] = None,
     ) -> None:
         self.store = store
-        self.seed_provider = seed_provider or MockVpsProvider()
+        self.seed_provider = seed_provider
         self._seed_enabled = seed_provider is not None
+        self._seed_ids = (
+            {server.id for server in seed_provider.list_servers()} if seed_provider else set()
+        )
         self._initialized = False
         self._history_anchor_epoch = time.time()
+        # Serializes read-modify-write cycles (heartbeat vs. edit) within this
+        # process; run a single worker so the lock actually covers all writers.
+        self._lock = threading.RLock()
+        self._last_prune_epoch = 0.0
+        self.offline_after_seconds = max(30, _env_int("VPS_PANEL_OFFLINE_AFTER_SECONDS", 180))
+        self.history_retention_days = max(1, _env_int("VPS_PANEL_HISTORY_RETENTION_DAYS", 30))
 
     def initialize(self) -> None:
         if not self._initialized:
-            seeds = self.seed_provider.list_servers() if self._seed_enabled else []
+            seeds = self.seed_provider.list_servers() if self.seed_provider else []
             self.store.initialize(seeds)
             self._initialized = True
 
+    def _with_effective_status(self, server: Server) -> Server:
+        """A server whose Agent stopped reporting is offline, whatever was stored."""
+        if server.status != "online":
+            return server
+        collected = server.metrics.collected_at
+        if collected.tzinfo is None:
+            collected = collected.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - collected).total_seconds()
+        if age > self.offline_after_seconds:
+            return server.model_copy(update={"status": "offline"})
+        return server
+
     def list_servers(self) -> List[Server]:
         self.initialize()
-        return self.store.list_servers()
+        return [self._with_effective_status(server) for server in self.store.list_servers()]
 
     def get_server(self, server_id: str) -> Optional[Server]:
         self.initialize()
-        return self.store.get_server(server_id)
+        server = self.store.get_server(server_id)
+        return self._with_effective_status(server) if server is not None else None
 
     @staticmethod
     def _clean_input(data: ServerInput) -> dict:
@@ -82,60 +113,82 @@ class PersistentVpsProvider(VpsProvider):
                 raise DuplicateServerError
 
     def create_server(self, data: ServerInput) -> Server:
-        self.initialize()
-        values = self._clean_input(data)
-        self._assert_unique(values["name"], values["host"])
-        now = datetime.now(timezone.utc)
-        server = Server(
-            id="vps-{}".format(uuid.uuid4().hex[:12]),
-            name=values["name"],
-            host=values["host"],
-            region="",
-            provider="",
-            operating_system="",
-            cpu_model="",
-            cpu_cores=0,
-            created_at=now,
-            updated_at=now,
-            notes=values["notes"],
-            status="unknown",
-            uptime="—",
-            tags=values["tags"],
-            metrics=Metrics(
-                cpu_percent=0.0,
-                memory_used_gb=0.0,
-                memory_total_gb=0.0,
-                disk_used_gb=0.0,
-                disk_total_gb=0.0,
-                network_upload_mb_s=0.0,
-                network_download_mb_s=0.0,
-                collected_at=now,
-            ),
-        )
-        return self.store.insert_server(server)
+        with self._lock:
+            self.initialize()
+            values = self._clean_input(data)
+            self._assert_unique(values["name"], values["host"])
+            now = datetime.now(timezone.utc)
+            server = Server(
+                id="vps-{}".format(uuid.uuid4().hex[:12]),
+                name=values["name"],
+                host=values["host"],
+                region=values["region"],
+                provider=values["provider"],
+                operating_system="",
+                cpu_model="",
+                cpu_cores=0,
+                created_at=now,
+                updated_at=now,
+                notes=values["notes"],
+                status="unknown",
+                uptime="—",
+                tags=values["tags"],
+                metrics=Metrics(
+                    cpu_percent=0.0,
+                    memory_used_gb=0.0,
+                    memory_total_gb=0.0,
+                    disk_used_gb=0.0,
+                    disk_total_gb=0.0,
+                    network_upload_mb_s=0.0,
+                    network_download_mb_s=0.0,
+                    collected_at=now,
+                ),
+            )
+            return self.store.insert_server(server)
+
+    def create_server_with_token(self, data: ServerInput) -> Tuple[Server, str]:
+        """Create a server and its Agent token, rolling back if token issue fails."""
+        with self._lock:
+            server = self.create_server(data)
+            try:
+                token = self.issue_agent_token(server.id)
+            except Exception:
+                self.store.delete_server(server.id)
+                raise
+            if not token:
+                self.store.delete_server(server.id)
+                raise RuntimeError("Agent token service unavailable")
+            return server, token
 
     def update_server(self, server_id: str, data: ServerInput) -> Optional[Server]:
-        self.initialize()
-        current = self.store.get_server(server_id)
-        if current is None:
-            return None
-        values = self._clean_input(data)
-        self._assert_unique(values["name"], values["host"], excluding_id=server_id)
-        now = datetime.now(timezone.utc)
-        updated = current.model_copy(update={
-            "name": values["name"],
-            "host": values["host"],
-            "region": values["region"],
-            "provider": values["provider"],
-            "updated_at": now,
-            "notes": values["notes"],
-            "tags": values["tags"],
-        })
-        return self.store.update_server(updated)
+        with self._lock:
+            self.initialize()
+            current = self.store.get_server(server_id)
+            if current is None:
+                return None
+            values = self._clean_input(data)
+            self._assert_unique(values["name"], values["host"], excluding_id=server_id)
+            now = datetime.now(timezone.utc)
+            updated = current.model_copy(update={
+                "name": values["name"],
+                "host": values["host"],
+                "region": values["region"],
+                "provider": values["provider"],
+                "updated_at": now,
+                "notes": values["notes"],
+                "tags": values["tags"],
+            })
+            result = self.store.update_server(updated)
+            return self._with_effective_status(result) if result is not None else None
 
     def delete_server(self, server_id: str) -> bool:
-        self.initialize()
-        return self.store.delete_server(server_id)
+        with self._lock:
+            self.initialize()
+            deleted = self.store.delete_server(server_id)
+            if deleted:
+                for prefix in ("agent:", "agent-status:", "geoip:"):
+                    self.store.delete_metadata(prefix + server_id)
+            return deleted
 
     def get_metadata(self, key: str) -> Optional[str]:
         self.initialize()
@@ -146,15 +199,25 @@ class PersistentVpsProvider(VpsProvider):
         self.store.set_metadata(key, value)
 
     def issue_agent_token(self, server_id: str) -> Optional[str]:
-        self.initialize()
-        if self.store.get_server(server_id) is None:
-            return None
-        token = secrets.token_urlsafe(32)
-        self.store.set_metadata(
-            "agent:" + server_id,
-            json.dumps({"token_hash": hashlib.sha256(token.encode()).hexdigest(), "version": "1"}),
-        )
-        return token
+        """Issue (or rotate) the Agent token; any previous token stops working."""
+        with self._lock:
+            self.initialize()
+            if self.store.get_server(server_id) is None:
+                return None
+            token = secrets.token_urlsafe(32)
+            self.store.set_metadata(
+                "agent:" + server_id,
+                json.dumps({"token_hash": hashlib.sha256(token.encode()).hexdigest(), "version": "1"}),
+            )
+            return token
+
+    def revoke_agent_token(self, server_id: str) -> bool:
+        with self._lock:
+            self.initialize()
+            if self.store.get_server(server_id) is None:
+                return False
+            self.store.delete_metadata("agent:" + server_id)
+            return True
 
     def _agent_authorized(self, server_id: str, token: str) -> bool:
         record = self.store.get_metadata("agent:" + server_id)
@@ -179,59 +242,107 @@ class PersistentVpsProvider(VpsProvider):
         return fallback
 
     def accept_agent_heartbeat(self, payload) -> Optional[datetime]:
-        self.initialize()
-        if not self._agent_authorized(payload.server_id, payload.token):
-            return None
-        current = self.store.get_server(payload.server_id)
-        if current is None:
-            return None
-        region = self._location_string(current.region, "未知")
-        provider = self._location_string(current.provider, "")
-        if self._needs_location_lookup(region) or self._needs_location_lookup(provider):
-            looked_up_region, looked_up_provider = self._lookup_location(current.host)
-            if self._needs_location_lookup(region) and not self._needs_location_lookup(looked_up_region):
-                region = looked_up_region.strip()
-            if self._needs_location_lookup(provider) and not self._needs_location_lookup(looked_up_provider):
-                provider = looked_up_provider.strip()
-        now = datetime.now(timezone.utc)
-        metrics = Metrics(
-            cpu_percent=payload.cpu_percent,
-            memory_used_gb=payload.memory_used_gb,
-            memory_total_gb=payload.memory_total_gb,
-            disk_used_gb=payload.disk_used_gb,
-            disk_total_gb=payload.disk_total_gb,
-            network_upload_mb_s=payload.network_upload_mb_s,
-            network_download_mb_s=payload.network_download_mb_s,
-            collected_at=now,
+        with self._lock:
+            self.initialize()
+            if not self._agent_authorized(payload.server_id, payload.token):
+                return None
+            current = self.store.get_server(payload.server_id)
+            if current is None:
+                return None
+            now = datetime.now(timezone.utc)
+            metrics = Metrics(
+                cpu_percent=payload.cpu_percent,
+                memory_used_gb=payload.memory_used_gb,
+                memory_total_gb=payload.memory_total_gb,
+                disk_used_gb=payload.disk_used_gb,
+                disk_total_gb=payload.disk_total_gb,
+                network_upload_mb_s=payload.network_upload_mb_s,
+                network_download_mb_s=payload.network_download_mb_s,
+                collected_at=now,
+            )
+            updated = current.model_copy(update={
+                "region": self._location_string(current.region, "未知"),
+                "provider": self._location_string(current.provider, ""),
+                "operating_system": payload.operating_system,
+                "cpu_model": payload.cpu_model,
+                "cpu_cores": payload.cpu_cores,
+                "status": "online",
+                "uptime": payload.uptime,
+                "updated_at": now,
+                "metrics": metrics,
+            })
+            self.store.update_server(updated)
+            self.store.insert_history(StoredMonitoringSample(
+                server_id=payload.server_id, sampled_at=now, metrics=metrics, source="agent"
+            ))
+            self.store.set_metadata(
+                "agent-status:" + payload.server_id,
+                json.dumps({"last_seen": now.isoformat(), "version": payload.agent_version}),
+            )
+            self._maybe_prune_history(now)
+            self._maybe_lookup_location_async(updated)
+            return now
+
+    def _maybe_prune_history(self, now: datetime) -> None:
+        if time.time() - self._last_prune_epoch < 3600:
+            return
+        self._last_prune_epoch = time.time()
+        try:
+            self.store.prune_history(now - timedelta(days=self.history_retention_days))
+        except Exception:
+            pass  # Retention is best-effort; never fail a heartbeat over it.
+
+    def _maybe_lookup_location_async(self, server: Server) -> None:
+        """Fill region/provider from GeoIP in the background, at most daily.
+
+        Heartbeat ingestion must never wait on a third-party lookup, and a
+        failed lookup must not retry on every heartbeat.
+        """
+        if os.environ.get("VPS_PANEL_GEOIP", "1").strip().lower() in ("0", "false", "no"):
+            return
+        if not (self._needs_location_lookup(server.region)
+                or self._needs_location_lookup(server.provider)):
+            return
+        try:
+            address = ipaddress.ip_address(server.host)
+        except ValueError:
+            return
+        if address.is_private or address.is_loopback or address.is_reserved:
+            return
+        last_attempt = self.store.get_metadata("geoip:" + server.id)
+        if last_attempt:
+            try:
+                attempted_at = datetime.fromisoformat(last_attempt)
+                if (datetime.now(timezone.utc) - attempted_at) < timedelta(days=1):
+                    return
+            except ValueError:
+                pass
+        self.store.set_metadata("geoip:" + server.id, datetime.now(timezone.utc).isoformat())
+        thread = threading.Thread(
+            target=self._lookup_and_store_location, args=(server.id, server.host), daemon=True
         )
-        updated = current.model_copy(update={
-            "region": self._location_string(region, "未知"),
-            "provider": self._location_string(provider, ""),
-            "operating_system": payload.operating_system,
-            "cpu_model": payload.cpu_model,
-            "cpu_cores": payload.cpu_cores,
-            "status": "online",
-            "uptime": payload.uptime,
-            "updated_at": now,
-            "metrics": metrics,
-        })
-        self.store.update_server(updated)
-        self.store.insert_history(StoredMonitoringSample(
-            server_id=payload.server_id, sampled_at=now, metrics=metrics, source="agent"
-        ))
-        self.store.set_metadata(
-            "agent-status:" + payload.server_id,
-            json.dumps({"last_seen": now.isoformat(), "version": payload.agent_version}),
-        )
-        return now
+        thread.start()
+
+    def _lookup_and_store_location(self, server_id: str, host: str) -> None:
+        region, provider = self._lookup_location(host)
+        if region is None and provider is None:
+            return
+        with self._lock:
+            current = self.store.get_server(server_id)
+            if current is None or current.host != host:
+                return
+            updates = {}
+            if self._needs_location_lookup(current.region) and not self._needs_location_lookup(region):
+                updates["region"] = region.strip()
+            if self._needs_location_lookup(current.provider) and not self._needs_location_lookup(provider):
+                updates["provider"] = provider.strip()
+            if updates:
+                self.store.update_server(current.model_copy(update=updates))
 
     @staticmethod
     def _lookup_location(host: str):
-        """Best-effort public-IP lookup; heartbeat ingestion never depends on it."""
+        """Best-effort public-IP lookup via ipwho.is; returns (region, provider)."""
         try:
-            address = ipaddress.ip_address(host)
-            if address.is_private or address.is_loopback or address.is_reserved:
-                return None, None
             url = "https://ipwho.is/{}".format(urllib.parse.quote(host, safe=""))
             request = urllib.request.Request(url, headers={"Accept": "application/json"})
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -242,7 +353,8 @@ class PersistentVpsProvider(VpsProvider):
             country = data.get("country") or ""
             city = data.get("city") or ""
             region = " · ".join(part for part in (country, city) if part) or "未知"
-            organization = data.get("connection", {}).get("org") or data.get("connection", {}).get("isp")
+            connection = data.get("connection") or {}
+            organization = connection.get("org") or connection.get("isp")
             return region, organization or "未知"
         except Exception:
             return None, None
@@ -278,29 +390,40 @@ class PersistentVpsProvider(VpsProvider):
         end_at = datetime.fromtimestamp(end_epoch, timezone.utc)
         stored = self.store.list_history(server_id, start_at, end_at)
         if not stored:
-            if self._seed_enabled:
+            # Simulated trends are only for demo seed servers, never presented
+            # as real data for a server whose Agent has not reported yet.
+            if server_id in self._seed_ids:
                 return generate_history(server_id, range_key, self._history_anchor_epoch)
-            return HistoryResponse(server_id=server_id, range=range_key, points=[])
+            return HistoryResponse(server_id=server_id, range=range_key, points=[], source="empty")
 
         def percent(used: float, total: float) -> float:
             return round((used / total) * 100.0, 1) if total > 0 else 0.0
 
-        return HistoryResponse(
-            server_id=server_id,
-            range=range_key,
-            points=[
-                HistoryPoint(
-                    timestamp=sample.sampled_at,
-                    cpu_percent=sample.metrics.cpu_percent,
-                    memory_percent=percent(
-                        sample.metrics.memory_used_gb, sample.metrics.memory_total_gb
-                    ),
-                    disk_percent=percent(
-                        sample.metrics.disk_used_gb, sample.metrics.disk_total_gb
-                    ),
-                    network_upload_mb_s=sample.metrics.network_upload_mb_s,
-                    network_download_mb_s=sample.metrics.network_download_mb_s,
-                )
-                for sample in stored
-            ],
-        )
+        # Downsample into fixed buckets so a 7d range returns ~169 averaged
+        # points instead of every 30-second sample.
+        buckets = {}
+        for sample in stored:
+            epoch = sample.sampled_at.timestamp()
+            bucket = int((epoch - start_epoch) // step_seconds)
+            bucket = max(0, min(point_count - 1, bucket))
+            buckets.setdefault(bucket, []).append(sample)
+
+        points = []
+        for bucket in sorted(buckets):
+            samples = buckets[bucket]
+            count = len(samples)
+            points.append(HistoryPoint(
+                timestamp=datetime.fromtimestamp(start_epoch + bucket * step_seconds, timezone.utc),
+                cpu_percent=round(sum(s.metrics.cpu_percent for s in samples) / count, 1),
+                memory_percent=round(sum(
+                    percent(s.metrics.memory_used_gb, s.metrics.memory_total_gb) for s in samples
+                ) / count, 1),
+                disk_percent=round(sum(
+                    percent(s.metrics.disk_used_gb, s.metrics.disk_total_gb) for s in samples
+                ) / count, 1),
+                network_upload_mb_s=round(
+                    sum(s.metrics.network_upload_mb_s for s in samples) / count, 3),
+                network_download_mb_s=round(
+                    sum(s.metrics.network_download_mb_s for s in samples) / count, 3),
+            ))
+        return HistoryResponse(server_id=server_id, range=range_key, points=points, source="agent")

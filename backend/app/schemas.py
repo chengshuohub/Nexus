@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ServerInput(BaseModel):
@@ -86,6 +86,8 @@ class HistoryResponse(BaseModel):
     server_id: str
     range: Literal["1h", "6h", "24h", "7d"]
     points: list[HistoryPoint]
+    # "agent" = real samples, "simulated" = demo seed data, "empty" = no samples yet.
+    source: Literal["agent", "simulated", "empty"] = "agent"
 
 
 class AgentTokenResponse(BaseModel):
@@ -95,20 +97,32 @@ class AgentTokenResponse(BaseModel):
 
 
 class AgentHeartbeat(BaseModel):
-    server_id: str
-    token: str
+    server_id: str = Field(min_length=1, max_length=128)
+    token: str = Field(min_length=1, max_length=256)
     cpu_percent: float = Field(ge=0, le=100)
-    memory_used_gb: float = Field(ge=0)
-    memory_total_gb: float = Field(gt=0)
-    disk_used_gb: float = Field(ge=0)
-    disk_total_gb: float = Field(gt=0)
-    network_upload_mb_s: float = Field(ge=0)
-    network_download_mb_s: float = Field(ge=0)
+    memory_used_gb: float = Field(ge=0, le=1048576)
+    memory_total_gb: float = Field(gt=0, le=1048576)
+    disk_used_gb: float = Field(ge=0, le=1048576)
+    disk_total_gb: float = Field(gt=0, le=1048576)
+    network_upload_mb_s: float = Field(ge=0, le=1048576)
+    network_download_mb_s: float = Field(ge=0, le=1048576)
     operating_system: str = Field(min_length=1, max_length=160)
     cpu_model: str = Field(min_length=1, max_length=160)
     cpu_cores: int = Field(ge=1, le=1024)
     agent_version: str = Field(default="unknown", max_length=32)
     uptime: str = Field(default="unknown", max_length=64)
+
+    @model_validator(mode="after")
+    def _used_must_not_exceed_total(self) -> "AgentHeartbeat":
+        if self.memory_used_gb > self.memory_total_gb:
+            raise ValueError("memory_used_gb must not exceed memory_total_gb")
+        if self.disk_used_gb > self.disk_total_gb:
+            raise ValueError("disk_used_gb must not exceed disk_total_gb")
+        return self
+
+
+class LoginRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
 
 
 class AgentHeartbeatResponse(BaseModel):
