@@ -938,20 +938,7 @@ const app = createApp({
             <polygon class="chart-area line-blue" :points="chartArea('memory_used_gb')"/>
             <polyline class="chart-line line-blue" :points="chartPoints('memory_used_gb')"/></svg><template v-if="chartHover && chartHover.id === 'memused'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('memory_used_gb', ' GB') }}</div></div>
-        <div class="chart-card" style="grid-column: span 2"><h3>{{ t('monthlyTraffic') }}</h3>
-          <div class="big" v-if="monthly.length">↓ {{ monthly[monthly.length-1].download_gb }} <small>GB 本月</small></div>
-          <div class="big" v-else>—</div>
-          <div class="sub">蓝=下载 · 绿=上传（按天累计计数，从今天开始记录）</div>
-          <svg viewBox="0 0 600 150" preserveAspectRatio="none" style="width:100%;height:150px">
-            <line x1="0" y1="40" x2="600" y2="40" class="chart-grid"/><line x1="0" y1="80" x2="600" y2="80" class="chart-grid"/><line x1="0" y1="120" x2="600" y2="120" class="chart-grid"/>
-            <g v-for="b in trafficBars()" :key="b.month">
-              <rect :x="b.x" :y="130 - b.downH" :width="b.w" :height="b.downH" rx="3" class="bar-down"><title>{{ b.month }} 下载 {{ b.down }} GB</title></rect>
-              <rect :x="b.x + b.w + 3" :y="130 - b.upH" :width="b.w" :height="b.upH" rx="3" class="bar-up"><title>{{ b.month }} 上传 {{ b.up }} GB</title></rect>
-              <text :x="b.x + b.w" y="146" text-anchor="middle" class="bar-label">{{ b.month }}</text>
-            </g>
-          </svg>
-          <div class="sub chart-stats" v-if="!monthly.length">暂无足够数据，明天起显示每月增量</div></div>
-      </section>
+        </section>
       <section class="mini-grid">
         <div class="mini-card"><span>系统负载</span><b>{{ info('load1') }} / {{ info('load5') }} / {{ info('load15') }}</b><small>1 / 5 / 15 分钟</small></div>
         <div class="mini-card"><span>进程数</span><b>{{ info('processes') }}</b><small>正在运行</small></div>
