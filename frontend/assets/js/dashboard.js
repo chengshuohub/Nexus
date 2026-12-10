@@ -684,7 +684,7 @@ const app = createApp({
   <div v-else-if="needsSetup || (authRequired && !user)" class="auth-wrap">
     <div class="auth-card">
       <div class="brand"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
-        <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
+        <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <h1>{{ needsSetup ? t('createAdmin') : t('login') }}</h1>
       <p>{{ needsSetup ? '数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。'
             : '使用你的账号登录 VPS 管理面板。账号由管理员创建，如需账号请联系管理员。' }}</p>
@@ -705,7 +705,7 @@ const app = createApp({
   <div v-else class="shell">
     <header class="topbar">
       <div class="brand" @click="backToDashboard"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
-        <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
+        <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <nav v-if="theme === 'enterprise'" class="side-menu">
         <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">{{ t('overview') }}</button>
         <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">{{ t('servers') }}</button>
