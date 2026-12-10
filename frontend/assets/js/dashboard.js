@@ -68,7 +68,7 @@ const I18N = {
     infoPublicIp:"公网 IP", infoDatacenter:"机房位置", infoRegion:"区域", infoOs:"操作系统", infoCpuModel:"CPU 型号",
     infoUptime:"运行时间", infoTags:"标签", infoNotes:"备注", infoCreated:"创建时间", infoExpires:"到期时间",
     infoHostname:"主机名", infoArch:"架构", infoKernel:"内核", infoInterfaces:"网卡", infoCollected:"数据采集于",
-    totpCode:"双因素验证码", totpCodePh:"6 位动态码", totpNeeded:"该账号已绑定双因素认证，请输入动态码",
+    totpCode:"双因素验证码", totpCodePh:"6 位动态码", totpNeeded:"该账号已绑定双因素认证，请输入动态码", totpWrong:"动态码不正确，请重新输入",
     totpTitle:"双因素认证（TOTP）", totpOn:"已绑定，登录时需要动态码", totpOff:"未绑定，绑定后登录需额外输入动态码",
     totpBind:"开始绑定", totpSecretHint:"用验证器 App 扫描二维码链接或手动输入密钥，然后填动态码确认：",
     totpConfirm:"确认绑定", totpUnbind:"解绑", totpBound:"双因素认证已绑定", totpUnbound:"双因素认证已解绑",
@@ -142,7 +142,7 @@ const I18N = {
     infoPublicIp:"Public IP", infoDatacenter:"Datacenter", infoRegion:"Region", infoOs:"Operating system", infoCpuModel:"CPU model",
     infoUptime:"Uptime", infoTags:"Tags", infoNotes:"Notes", infoCreated:"Created", infoExpires:"Expires",
     infoHostname:"Hostname", infoArch:"Architecture", infoKernel:"Kernel", infoInterfaces:"Interfaces", infoCollected:"Collected at",
-    totpCode:"Two-factor code", totpCodePh:"6-digit code", totpNeeded:"This account has 2FA enabled; enter the code",
+    totpCode:"Two-factor code", totpCodePh:"6-digit code", totpNeeded:"This account has 2FA enabled; enter the code", totpWrong:"Incorrect code, please retry",
     totpTitle:"Two-factor auth (TOTP)", totpOn:"Enabled; a code is required at login", totpOff:"Not enabled; bind to require a code at login",
     totpBind:"Start binding", totpSecretHint:"Add the otpauth link or secret to your authenticator app, then confirm with a code:",
     totpConfirm:"Confirm", totpUnbind:"Unbind", totpBound:"Two-factor auth enabled", totpUnbound:"Two-factor auth disabled",
@@ -681,9 +681,9 @@ const app = createApp({
           await loadDashboard();
         }
       } catch (error) {
-        if (error.message === "totp") {
+        if (error.message === "totp" || error.message === "totp-wrong") {
           needsTotp.value = true;
-          authError.value = t("totpNeeded");
+          authError.value = t(error.message === "totp-wrong" ? "totpWrong" : "totpNeeded");
         } else authError.value = error.message;
       }
       authBusy.value = false;
