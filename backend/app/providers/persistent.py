@@ -83,6 +83,7 @@ class PersistentVpsProvider(VpsProvider):
                 data = json.loads(billing)
                 updates["expires_at"] = data.get("expires_at", "")
                 updates["price"] = data.get("price", "")
+                updates["monthly_quota_gb"] = float(data.get("monthly_quota_gb") or 0)
             except ValueError:
                 pass
         return server.model_copy(update=updates) if updates else server
@@ -91,6 +92,7 @@ class PersistentVpsProvider(VpsProvider):
         self.store.set_metadata("billing:" + server_id, json.dumps({
             "expires_at": values.get("expires_at", ""),
             "price": values.get("price", ""),
+            "monthly_quota_gb": float(values.get("monthly_quota_gb") or 0),
         }))
 
     # -- audit log ---------------------------------------------------------
@@ -192,10 +194,35 @@ class PersistentVpsProvider(VpsProvider):
 
     def list_servers(self) -> List[Server]:
         self.initialize()
-        return [
+        servers = [
             self._with_agent_info(self._with_effective_status(server))
             for server in self.store.list_servers()
         ]
+        raw = self.store.get_metadata("sort-order")
+        if raw:
+            try:
+                order = json.loads(raw)
+            except ValueError:
+                order = []
+            if isinstance(order, list) and order:
+                rank = {sid: i for i, sid in enumerate(order)}
+                # Stable sort: unranked (new) servers keep original order at end.
+                servers.sort(key=lambda s: rank.get(s.id, len(rank)))
+        return servers
+
+    def set_server_order(self, ids) -> list:
+        """Persist drag-and-drop order; unknown/duplicate ids are dropped."""
+        with self._lock:
+            self.initialize()
+            known = {s.id for s in self.store.list_servers()}
+            seen = set()
+            order = []
+            for sid in ids or []:
+                if sid in known and sid not in seen:
+                    seen.add(sid)
+                    order.append(sid)
+            self.store.set_metadata("sort-order", json.dumps(order))
+            return order
 
     def get_server(self, server_id: str) -> Optional[Server]:
         self.initialize()
@@ -272,7 +299,7 @@ class PersistentVpsProvider(VpsProvider):
             )
             created = self.store.insert_server(server)
             self._save_billing(created.id, values)
-            return created
+            return self._with_agent_info(created)
 
     def create_server_with_token(self, data: ServerInput) -> Tuple[Server, str]:
         """Create a server and its Agent token, rolling back if token issue fails."""
@@ -639,6 +666,135 @@ class PersistentVpsProvider(VpsProvider):
             ))
         return HistoryResponse(server_id=server_id, range=range_key, points=points, source="agent")
 
+
+    # -- service monitors (HTTP/TCP probes) --------------------------------
+    def _monitors(self) -> list:
+        raw = self.store.get_metadata("monitors")
+        try:
+            return json.loads(raw) if raw else []
+        except ValueError:
+            return []
+
+    def list_monitors(self) -> list:
+        self.initialize()
+        return self._monitors()
+
+    def create_monitor(self, name: str, type_: str, target: str, interval_minutes: int) -> dict:
+        with self._lock:
+            self.initialize()
+            entry = {
+                "id": uuid.uuid4().hex[:12],
+                "name": name.strip()[:100],
+                "type": type_,
+                "target": target.strip()[:500],
+                "interval_minutes": int(interval_minutes),
+                "status": "unknown",
+                "latency_ms": 0,
+                "last_checked_at": "",
+                "last_error": "",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            monitors = self._monitors()
+            monitors.append(entry)
+            self.store.set_metadata("monitors", json.dumps(monitors[-100:]))
+            return entry
+
+    def delete_monitor(self, monitor_id: str) -> bool:
+        with self._lock:
+            self.initialize()
+            monitors = self._monitors()
+            kept = [m for m in monitors if m.get("id") != monitor_id]
+            if len(kept) == len(monitors):
+                return False
+            self.store.set_metadata("monitors", json.dumps(kept))
+            return True
+
+    def record_monitor_result(self, monitor_id: str, ok: bool,
+                              latency_ms: float, error: str = "") -> None:
+        with self._lock:
+            self.initialize()
+            monitors = self._monitors()
+            for entry in monitors:
+                if entry.get("id") == monitor_id:
+                    entry["status"] = "up" if ok else "down"
+                    entry["latency_ms"] = round(float(latency_ms or 0), 1)
+                    entry["last_checked_at"] = datetime.now(timezone.utc).isoformat()
+                    entry["last_error"] = "" if ok else str(error)[:200]
+            self.store.set_metadata("monitors", json.dumps(monitors))
+
+    # -- ping checks (dead man's switch) -----------------------------------
+    def _ping_checks(self) -> list:
+        raw = self.store.get_metadata("ping-checks")
+        try:
+            return json.loads(raw) if raw else []
+        except ValueError:
+            return []
+
+    @staticmethod
+    def _ping_check_status(entry: dict, now: datetime) -> str:
+        period = timedelta(minutes=int(entry.get("period_minutes") or 60))
+        reference = entry.get("last_ping_at") or entry.get("created_at") or ""
+        try:
+            seen = datetime.fromisoformat(reference)
+            if seen.tzinfo is None:
+                seen = seen.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return "waiting"
+        if now - seen > period:
+            return "overdue"
+        return "ok" if entry.get("last_ping_at") else "waiting"
+
+    def list_ping_checks(self) -> list:
+        self.initialize()
+        now = datetime.now(timezone.utc)
+        result = []
+        for entry in self._ping_checks():
+            item = dict(entry)
+            item["status"] = self._ping_check_status(entry, now)
+            item["ping_path"] = "/api/ping/" + entry.get("token", "")
+            result.append(item)
+        return result
+
+    def create_ping_check(self, name: str, period_minutes: int) -> dict:
+        with self._lock:
+            self.initialize()
+            entry = {
+                "id": uuid.uuid4().hex[:12],
+                "name": name.strip()[:100],
+                "period_minutes": int(period_minutes),
+                "token": secrets.token_urlsafe(24),
+                "last_ping_at": "",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            checks = self._ping_checks()
+            checks.append(entry)
+            self.store.set_metadata("ping-checks", json.dumps(checks[-100:]))
+            return {**entry, "status": "waiting",
+                    "ping_path": "/api/ping/" + entry["token"]}
+
+    def delete_ping_check(self, check_id: str) -> bool:
+        with self._lock:
+            self.initialize()
+            checks = self._ping_checks()
+            kept = [c for c in checks if c.get("id") != check_id]
+            if len(kept) == len(checks):
+                return False
+            self.store.set_metadata("ping-checks", json.dumps(kept))
+            return True
+
+    def ping_check(self, token: str):
+        """Record a heartbeat ping; returns the check or None if unknown."""
+        with self._lock:
+            self.initialize()
+            checks = self._ping_checks()
+            for entry in checks:
+                if secrets.compare_digest(entry.get("token", ""), token):
+                    entry["last_ping_at"] = datetime.now(timezone.utc).isoformat()
+                    self.store.set_metadata("ping-checks", json.dumps(checks))
+                    return {**entry, "status": "ok",
+                            "ping_path": "/api/ping/" + entry["token"]}
+            return None
+
     # -- users / auth -------------------------------------------------------
     def auth_enabled(self) -> bool:
         """Auth is enforced once any user exists (admin is seeded from env)."""
@@ -664,6 +820,33 @@ class PersistentVpsProvider(VpsProvider):
             from backend.app.auth import hash_password
 
             self.store.create_user(username, hash_password(password), "admin")
+
+    def seed_demo_mode(self) -> bool:
+        """VPS_PANEL_DEMO=1: demo viewer account + 3 simulated servers.
+
+        Idempotent and only ever called when demo mode is explicitly on,
+        so production deployments are unaffected. Demo server metrics are
+        refreshed on each call so online demo servers stay online.
+        """
+        if os.environ.get("VPS_PANEL_DEMO", "").strip().lower() not in ("1", "true", "yes"):
+            return False
+        from backend.app.auth import hash_password
+
+        with self._lock:
+            self.initialize()
+            if self.store.get_user_by_username("demo") is None:
+                self.store.create_user("demo", hash_password("demo1234"), "viewer")
+            existing = {s.id for s in self.store.list_servers()}
+            names = {s.name.lower() for s in self.store.list_servers()}
+            hosts = {s.host.lower() for s in self.store.list_servers()}
+            for server in MockVpsProvider().list_servers():
+                self._seed_ids.add(server.id)
+                if server.id in existing:
+                    self.store.update_server(server)
+                elif server.name.lower() not in names and server.host.lower() not in hosts:
+                    self.store.insert_server(server)
+            self._seed_enabled = True
+        return True
 
     def has_admin(self) -> bool:
         self.initialize()

@@ -16,6 +16,10 @@ DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "servers.sqlite3"
 PROVIDER_ENV = "VPS_PANEL_DB_PROVIDER"
 
 
+def demo_enabled() -> bool:
+    return os.environ.get("VPS_PANEL_DEMO", "").strip().lower() in ("1", "true", "yes")
+
+
 def build_provider(
     name: Optional[str] = None,
     sqlite_path: Optional[Path] = None,
@@ -26,7 +30,7 @@ def build_provider(
         load_config_into_env()
     selected = (name or os.environ.get(PROVIDER_ENV, "sqlite")).strip().lower()
     if selected == "sqlite":
-        seed = MockVpsProvider() if os.environ.get("VPS_PANEL_SEED_DEMO", "").strip().lower() in ("1", "true", "yes") else None
+        seed = MockVpsProvider() if demo_enabled() or os.environ.get("VPS_PANEL_SEED_DEMO", "").strip().lower() in ("1", "true", "yes") else None
         return SQLiteVpsProvider(ServerDatabase(sqlite_path or DEFAULT_SQLITE_PATH), seed_provider=seed)
     if selected == "mysql":
         def session_factory():

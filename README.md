@@ -22,6 +22,14 @@
 | 企业后台 | 拟态柔和 | 渐变活力 | 瑞士蓝图 |
 | ![企业后台](docs/screenshots/enterprise.jpg) | ![拟态柔和](docs/screenshots/neumorph.jpg) | ![渐变活力](docs/screenshots/gradient.jpg) | ![瑞士蓝图](docs/screenshots/swiss.jpg) |
 
+## 一键安装（非 Docker）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/chengshuohub/Nexus/main/install.sh | bash
+```
+
+脚本会检测 Python 3.10+，克隆到 `~/nexus`，建 venv 装依赖并后台启动，打印访问地址。常用选项：`NEXUS_DIR=~/nexus NEXUS_PORT=8000`；加 `NEXUS_SYSTEMD=1`（Linux）则生成并启用 systemd 服务 `nexus`。重复执行即更新并重启。
+
 ## Docker 一键部署（推荐）
 
 ```bash
@@ -212,9 +220,21 @@ python -m pytest backend/integration_tests/test_mysql_migrations.py -v
 
 ## 告警
 
-设置环境变量 `VPS_PANEL_ALERT_WEBHOOK_URL` 后，服务器离线、CPU/磁盘超阈值
-（`VPS_PANEL_ALERT_CPU_PERCENT` / `VPS_PANEL_ALERT_DISK_PERCENT`，默认 90）、
-到期前提醒（`VPS_PANEL_ALERT_EXPIRY_DAYS`，默认 7 天）会 POST JSON
-`{"text": "..."}` 到该地址，可接 Telegram/企业微信/Slack 中转。
-未配置时告警只写面板日志。Agent 会在心跳响应里发现新版本并自动升级
-（`VPS_AGENT_NO_UPDATE=1` 可关闭）。
+服务器离线、CPU/磁盘超阈值（`VPS_PANEL_ALERT_CPU_PERCENT` /
+`VPS_PANEL_ALERT_DISK_PERCENT`，默认 90）、到期前提醒
+（`VPS_PANEL_ALERT_EXPIRY_DAYS`，默认 7 天）会触发告警，可同时配置多个渠道并行发送，失败只记日志：
+
+| 渠道 | 环境变量 | 说明 |
+|---|---|---|
+| 通用 Webhook | `VPS_PANEL_ALERT_WEBHOOK_URL` | POST JSON `{"text": "..."}`，可接 Telegram 中转/Slack |
+| 企业微信 | `VPS_PANEL_ALERT_WECOM_URL` | 群机器人 Webhook 地址 |
+| 钉钉 | `VPS_PANEL_ALERT_DINGTALK_URL` | 群机器人 Webhook 地址（建议开启关键词/加签并在 URL 带签名） |
+| 飞书 | `VPS_PANEL_ALERT_FEISHU_URL` | 群机器人 Webhook 地址 |
+| 邮件 | `VPS_PANEL_SMTP_HOST/USER/PASSWORD` + `VPS_PANEL_ALERT_EMAIL_TO` | SMTP，465 隐式 TLS 或其他端口 STARTTLS |
+
+未配置任何渠道时告警只写面板日志并进入拉取队列。Agent 会在心跳响应里发现新版本并自动升级（`VPS_AGENT_NO_UPDATE=1` 可关闭）。
+
+## 演示模式与版本更新
+
+- `VPS_PANEL_DEMO=1`：种子只读演示账号 `demo / demo1234` 与 3 台模拟服务器，登录页显示演示提示。默认关闭，生产环境不要开启。
+- 面板每天后台检查 GitHub 最新 Release/Tag，`GET /api/version` 返回当前/最新版本，有新版时顶栏显示更新徽章；`VPS_PANEL_VERSION_CHECK=0` 可关闭检查。

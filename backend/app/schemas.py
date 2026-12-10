@@ -24,6 +24,7 @@ class ServerInput(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=20)
     expires_at: str = Field(default="", max_length=10)  # YYYY-MM-DD
     price: str = Field(default="", max_length=64)
+    monthly_quota_gb: float = Field(default=0, ge=0, le=1048576)
 
 
 class ServerCreate(ServerInput):
@@ -32,6 +33,14 @@ class ServerCreate(ServerInput):
 
 class ServerUpdate(ServerInput):
     """Request body containing only fields editable from the management form."""
+
+
+class ServerOrderRequest(BaseModel):
+    """Ordered server ids from drag-and-drop reordering."""
+
+    model_config = {"extra": "forbid"}
+
+    ids: list[str] = Field(default_factory=list, max_length=10000)
 
 
 
@@ -66,6 +75,7 @@ class Server(BaseModel):
     agent_info: dict = {}
     expires_at: str = ""
     price: str = ""
+    monthly_quota_gb: float = 0
 
 
 class ServerCreateResponse(Server):
@@ -198,3 +208,39 @@ class TotpDisableRequest(BaseModel):
 
 class ApiTokenCreateRequest(BaseModel):
     name: str = Field(default="API Token", min_length=1, max_length=64)
+
+
+class MonitorCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    type: Literal["http", "tcp"]
+    target: str = Field(min_length=1, max_length=500)
+    interval_minutes: int = Field(default=5, ge=1, le=1440)
+
+
+class MonitorOut(BaseModel):
+    id: str
+    name: str
+    type: Literal["http", "tcp"]
+    target: str
+    interval_minutes: int
+    status: Literal["up", "down", "unknown"] = "unknown"
+    latency_ms: float = 0
+    last_checked_at: str = ""
+    last_error: str = ""
+    created_at: str = ""
+
+
+class PingCheckCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    period_minutes: int = Field(default=60, ge=1, le=10080)
+
+
+class PingCheckOut(BaseModel):
+    id: str
+    name: str
+    period_minutes: int
+    token: str
+    ping_path: str
+    status: Literal["ok", "overdue", "waiting"] = "waiting"
+    last_ping_at: str = ""
+    created_at: str = ""

@@ -26,9 +26,9 @@ const I18N = {
     assignRole:"分配权限", actions:"操作", auditLog:"操作审计日志", noRecords:"暂无记录",
     time:"时间", actor:"操作者", action:"操作", target:"对象", resetPassword:"重置密码", you:"（你）",
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
-    theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
+    theme_system:"跟随系统", theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
-    heroSub:"个人服务器监控面板", hero1:"全部服务器状态一屏总览", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
+    demoHint:"演示模式：账号 demo / 密码 demo1234（只读）", updateAvailable:"有新版本 {v}", heroSub:"个人服务器监控面板", hero1:"全部服务器状态一屏总览", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
     loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", saveChanges:"保存修改",
     deployTitle:"首次部署", deploySub:"选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。",
     deploySqlite:"SQLite 临时数据库", deploySqliteSub:"单文件存储，无需安装数据库，立即开始",
@@ -75,7 +75,7 @@ const I18N = {
     apiTokenTitle:"只读 API Token", apiTokenSub:"给外部系统调用 GET 接口，写操作会被拒绝。Token 只在生成时展示一次。",
     apiTokenName:"名称", apiTokenCreate:"生成 Token", apiTokenCreated:"Token 已生成，请立即保存（只展示一次）",
     apiTokenRevoke:"撤销", apiTokenRevoked:"API Token 已撤销", lastUsed:"最后使用", neverUsed:"从未使用",
-    exportCsv:"导出 CSV"
+    exportCsv:"导出 CSV", notesPh:"支持 Markdown：# 标题、**粗体**、- 列表、[链接](https://…)、`代码`", dragHint:"拖拽卡片可排序", toastOrderSaved:"顺序已保存"
 
   },
   en: {
@@ -100,9 +100,9 @@ const I18N = {
     assignRole:"Assign role", actions:"Actions", auditLog:"Audit Log", noRecords:"No records",
     time:"Time", actor:"Actor", action:"Action", target:"Target", resetPassword:"Reset password", you:"(you)",
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
-    theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
+    theme_system:"Follow system", theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
-    heroSub:"Personal server monitoring panel", hero1:"All your servers at a glance", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
+    demoHint:"Demo mode: user demo / password demo1234 (read-only)", updateAvailable:"Update {v} available", heroSub:"Personal server monitoring panel", hero1:"All your servers at a glance", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
     loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", saveChanges:"Save changes",
     deployTitle:"First-time setup", deploySub:"Choose how panel data is stored. SQLite works out of the box for trials and small personal use; MySQL suits long-term production.",
     deploySqlite:"SQLite (temporary)", deploySqliteSub:"Single-file storage, no database to install, start instantly",
@@ -149,7 +149,7 @@ const I18N = {
     apiTokenTitle:"Read-only API tokens", apiTokenSub:"For external systems calling GET endpoints; writes are rejected. Shown once at creation.",
     apiTokenName:"Name", apiTokenCreate:"Create token", apiTokenCreated:"Token created; save it now (shown once)",
     apiTokenRevoke:"Revoke", apiTokenRevoked:"API token revoked", lastUsed:"Last used", neverUsed:"Never used",
-    exportCsv:"Export CSV"
+    exportCsv:"Export CSV", notesPh:"Markdown supported: # heading, **bold**, - list, [link](https://…), `code`", dragHint:"Drag cards to reorder", toastOrderSaved:"Order saved"
 
   }
 };
@@ -160,6 +160,8 @@ const app = createApp({
     const authRequired = ref(false);
     const needsSetup = ref(false);
     const needsDeploy = ref(false);
+    const demoMode = ref(false);
+    const versionInfo = ref(null);
     const deployForm = reactive({ provider: "sqlite", host: "127.0.0.1", port: 3306, database: "vps_panel", username: "", password: "" });
     const deployError = ref("");
     const deployBusy = ref(false);
@@ -176,6 +178,7 @@ const app = createApp({
     const authError = ref("");
     const authBusy = ref(false);
     const THEMES = [
+      { id: "system", label: "跟随系统" },
       { id: "glass", label: "深色玻璃" }, { id: "minimal", label: "浅色极简" },
       { id: "terminal", label: "终端黑客" }, { id: "bento", label: "Bento 卡片" },
       { id: "enterprise", label: "企业后台" }, { id: "neumorph", label: "拟态柔和" },
@@ -183,6 +186,18 @@ const app = createApp({
     ];
     const savedTheme = localStorage.getItem("vps-panel-theme");
     const theme = ref(THEMES.some((x) => x.id === savedTheme) ? savedTheme : "glass");
+    const systemDark = ref(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const effectiveTheme = computed(() =>
+      theme.value === "system" ? (systemDark.value ? "glass" : "minimal") : theme.value);
+    if (window.matchMedia) {
+      const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const onSchemeChange = (e) => {
+        systemDark.value = e.matches;
+        if (theme.value === "system") applyTheme();
+      };
+      if (colorSchemeQuery.addEventListener) colorSchemeQuery.addEventListener("change", onSchemeChange);
+      else if (colorSchemeQuery.addListener) colorSchemeQuery.addListener(onSchemeChange);
+    }
     const lang = ref(localStorage.getItem("vps-panel-lang") === "en" ? "en" : "zh");
     function t(key, vars) {
       let s = (I18N[lang.value] && I18N[lang.value][key]) || I18N.zh[key] || key;
@@ -209,6 +224,10 @@ const app = createApp({
     const providerFilter = ref("all");
     const tagFilter = ref("all");
     const auditEntries = ref([]);
+    const monitors = ref([]);
+    const pingChecks = ref([]);
+    const monitorForm = reactive({ name: "", type: "http", target: "", interval_minutes: 5 });
+    const pingForm = reactive({ name: "", period_minutes: 60 });
     const dashTrend = ref([]);
     const updatedAt = ref("");
     const toast = ref("");
@@ -226,7 +245,7 @@ const app = createApp({
     const formDialog = ref(null);
     const tokenDialog = ref(null);
     const editing = ref(null);
-    const form = reactive({ name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "" });
+    const form = reactive({ name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "", monthly_quota_gb: 0 });
     const formError = ref("");
     const deployCommand = ref("");
 
@@ -403,7 +422,7 @@ const app = createApp({
       toastTimer = setTimeout(() => { toast.value = ""; }, 2800);
     }
     function applyTheme() {
-      document.documentElement.dataset.theme = theme.value;
+      document.documentElement.dataset.theme = effectiveTheme.value;
       localStorage.setItem("vps-panel-theme", theme.value);
     }
     function setTheme(id) { theme.value = id; applyTheme(); }
@@ -478,6 +497,8 @@ const app = createApp({
       summary.value = sum;
       servers.value = list;
       try { dashTrend.value = await VpsApi.dashboardTrend(); } catch (_) { dashTrend.value = []; }
+      try { monitors.value = await VpsApi.monitors(); } catch (_) { monitors.value = []; }
+      try { pingChecks.value = await VpsApi.pingChecks(); } catch (_) { pingChecks.value = []; }
       updatedAt.value = new Date().toLocaleTimeString(lang.value === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     async function loadDetail(id) {
@@ -539,6 +560,49 @@ const app = createApp({
         URL.revokeObjectURL(a.href);
       } catch (error) { showToast(error.message); }
     }
+    async function addMonitor() {
+      try {
+        await VpsApi.createMonitor({
+          name: monitorForm.name.trim(), type: monitorForm.type,
+          target: monitorForm.target.trim(),
+          interval_minutes: Number(monitorForm.interval_minutes) || 5 });
+        monitorForm.name = ""; monitorForm.target = "";
+        showToast(t("toastMonitorAdded"));
+        await loadDashboard();
+      } catch (error) { showToast(error.message); }
+    }
+    async function removeMonitor(monitor) {
+      if (!window.confirm(t("del") + " " + monitor.name + "?")) return;
+      try {
+        await VpsApi.deleteMonitor(monitor.id);
+        showToast(t("toastMonitorDeleted"));
+        await loadDashboard();
+      } catch (error) { showToast(error.message); }
+    }
+    async function addPingCheck() {
+      try {
+        await VpsApi.createPingCheck({
+          name: pingForm.name.trim(),
+          period_minutes: Number(pingForm.period_minutes) || 60 });
+        pingForm.name = "";
+        showToast(t("toastPingAdded"));
+        await loadDashboard();
+      } catch (error) { showToast(error.message); }
+    }
+    async function removePingCheck(check) {
+      if (!window.confirm(t("del") + " " + check.name + "?")) return;
+      try {
+        await VpsApi.deletePingCheck(check.id);
+        showToast(t("toastPingDeleted"));
+        await loadDashboard();
+      } catch (error) { showToast(error.message); }
+    }
+    async function copyPingUrl(check) {
+      try {
+        await navigator.clipboard.writeText(window.location.origin + check.ping_path);
+        showToast(t("toastPingCopied"));
+      } catch (_) { showToast(t("toastCopyFail")); }
+    }
     async function refresh() {
       try {
         if (view.value === "detail" && detail.value) await loadDetail(detail.value.id);
@@ -554,6 +618,7 @@ const app = createApp({
         authRequired.value = status.auth_required;
         needsSetup.value = Boolean(status.needs_setup);
         needsDeploy.value = Boolean(status.needs_deploy);
+        demoMode.value = Boolean(status.demo);
         user.value = status.user;
         if (!needsDeploy.value && !needsSetup.value && (!authRequired.value || user.value)) {
           const match = window.location.pathname.match(/^\/servers\/(.+)$/);
@@ -566,6 +631,7 @@ const app = createApp({
         }
       } catch (error) { showToast(error.message); }
       loading.value = false;
+      if (user.value || !authRequired.value) VpsApi.version().then((v) => { versionInfo.value = v; }).catch(() => {});
     }
 
     async function testDeploy() {
@@ -622,7 +688,99 @@ const app = createApp({
     }
     window.addEventListener("vps-auth-expired", () => { user.value = null; });
 
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    function renderMarkdown(src) {
+      const BT = "\x60";
+      const inline = (line) => {
+        const codes = [];
+        let s = escapeHtml(line).replace(new RegExp(BT + "([^" + BT + "]+)" + BT, "g"), (m, c) => {
+          codes.push("<code>" + c + "</code>");
+          return "\x00" + (codes.length - 1) + "\x00";
+        });
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+        return s.replace(/\x00(\d+)\x00/g, (m, i) => codes[Number(i)] || "");
+      };
+      const lines = String(src || "").split(/\r?\n/);
+      const out = [];
+      let list = null, para = [], fence = null;
+      const flushPara = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+      const flushList = () => { if (list) { out.push("</" + list + ">"); list = null; } };
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        if (fence !== null) {
+          if (line.trim().startsWith(BT + BT + BT)) { out.push("<pre><code>" + escapeHtml(fence.join("\n")) + "</code></pre>"); fence = null; }
+          else fence.push(raw);
+          continue;
+        }
+        if (line.trim().startsWith(BT + BT + BT)) { flushPara(); flushList(); fence = []; continue; }
+        const h = line.match(/^(#{1,6})\s+(.*)$/);
+        const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+        const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+        if (h) { flushPara(); flushList(); const n = h[1].length; out.push("<h" + n + ">" + inline(h[2]) + "</h" + n + ">"); }
+        else if (ul || ol) {
+          flushPara();
+          const kind = ul ? "ul" : "ol";
+          if (list !== kind) { flushList(); list = kind; out.push("<" + kind + ">"); }
+          out.push("<li>" + inline((ul || ol)[1]) + "</li>");
+        } else if (!line.trim()) { flushPara(); flushList(); }
+        else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flushPara(); flushList(); out.push("<hr>"); }
+        else { flushList(); para.push(line.trim()); }
+      }
+      if (fence !== null) out.push("<pre><code>" + escapeHtml(fence.join("\n")) + "</code></pre>");
+      flushPara(); flushList();
+      return out.join("");
+    }
+
+    const dragId = ref(null);
+    const dragOverId = ref(null);
+    let suppressClickUntil = 0;
+    function onDragStart(event, server) {
+      if (!canWrite.value || groupMode.value) return;
+      dragId.value = server.id;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        try { event.dataTransfer.setData("text/plain", server.id); } catch (_) {}
+      }
+    }
+    function onDragOver(event, server) {
+      if (!dragId.value || dragId.value === server.id) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      dragOverId.value = server.id;
+    }
+    async function onDrop(event, target) {
+      event.preventDefault();
+      const sourceId = dragId.value;
+      dragId.value = null; dragOverId.value = null;
+      if (!sourceId || sourceId === target.id) return;
+      suppressClickUntil = Date.now() + 300;
+      const list = [...servers.value];
+      const from = list.findIndex((s) => s.id === sourceId);
+      const to = list.findIndex((s) => s.id === target.id);
+      if (from < 0 || to < 0) return;
+      const [moved] = list.splice(from, 1);
+      list.splice(to, 0, moved);
+      const previous = servers.value;
+      servers.value = list;
+      try {
+        await VpsApi.reorderServers(list.map((s) => s.id));
+        showToast(t("toastOrderSaved"));
+      } catch (error) {
+        servers.value = previous;
+        showToast(error.message);
+      }
+    }
+    function onDragEnd() { dragId.value = null; dragOverId.value = null; }
+
     function openDetail(server) {
+      if (Date.now() < suppressClickUntil) return;
       view.value = "detail";
       history.replaceState(null, "", "/servers/" + encodeURIComponent(server.id));
       loadDetail(server.id).catch((e) => showToast(e.message));
@@ -693,8 +851,8 @@ const app = createApp({
         name: server.name, host: server.host, region: (server.region === '未知' ? '本地' : server.region) || "",
         provider: server.provider || "", notes: server.notes || "",
         tags: (server.tags || []).join(", "),
-        expires_at: server.expires_at || "", price: server.price || ""
-      } : { name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "" });
+        expires_at: server.expires_at || "", price: server.price || "", monthly_quota_gb: server.monthly_quota_gb || 0
+      } : { name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "", monthly_quota_gb: 0 });
       formDialog.value.showModal();
     }
     function installCommand(serverId, token) {
@@ -739,7 +897,7 @@ const app = createApp({
         name: form.name.trim(), host: form.host.trim(),
         notes: form.notes.trim(),
         tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
-        expires_at: form.expires_at || "", price: form.price.trim()
+        expires_at: form.expires_at || "", price: form.price.trim(), monthly_quota_gb: Number(form.monthly_quota_gb) || 0
       };
       if (editing.value) { payload.region = form.region.trim(); payload.provider = form.provider.trim(); }
       try {
@@ -830,15 +988,17 @@ const app = createApp({
     onUnmounted(() => clearInterval(timer));
 
     return {
-      loading, authRequired, needsSetup, needsDeploy, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
+      loading, authRequired, needsSetup, needsDeploy, demoMode, versionInfo, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount, groupMode, setGroupMode, grouped, upgradeAgent,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
-      THEMES, setTheme, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
+      THEMES, setTheme, effectiveTheme, renderMarkdown, dragId, dragOverId, onDragStart, onDragOver, onDrop, onDragEnd, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
-      startTotpBind, confirmTotpBind, unbindTotp, createApiToken, revokeApiToken, exportHistoryCsv
+      startTotpBind, confirmTotpBind, unbindTotp, createApiToken, revokeApiToken, exportHistoryCsv,
+      monitors, pingChecks, monitorForm, pingForm,
+      addMonitor, removeMonitor, addPingCheck, removePingCheck, copyPingUrl
     };
   },
   template: `
@@ -882,6 +1042,7 @@ const app = createApp({
         <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <h1>{{ needsSetup ? t('createAdmin') : t('login') }}</h1>
       <p>{{ needsSetup ? t('setupSub') : t('loginSub') }}</p>
+      <p v-if="demoMode && !needsSetup" class="demo-hint">{{ t('demoHint') }}</p>
       <form @submit.prevent="submitAuth">
         <label class="field">{{ t('username') }}
           <input class="input" v-model="authForm.username" required autocomplete="username" :placeholder="t('usernamePh')">
@@ -904,11 +1065,13 @@ const app = createApp({
     <header class="topbar">
       <div class="brand" @click="backToDashboard"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>
-      <nav v-if="theme === 'enterprise'" class="side-menu">
+      <nav v-if="effectiveTheme === 'enterprise'" class="side-menu">
         <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">{{ t('overview') }}</button>
         <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">{{ t('servers') }}</button>
         <button v-if="isAdmin" class="side-item" :class="{active: view === 'users'}" @click="openUsers">{{ t('usersAudit') }}</button>
       </nav>
+      <a v-if="versionInfo && versionInfo.update_available" class="btn update-badge"
+         :href="versionInfo.release_url" target="_blank" rel="noopener">⬆ {{ t('updateAvailable', {v: versionInfo.latest_version}) }}</a>
       <button class="btn" @click="refresh">↻ {{ t('refresh') }}</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">{{ t('userMgmt') }}</button>
       <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" :aria-label="t('switchTheme')">
@@ -992,8 +1155,8 @@ const app = createApp({
             </div>
           </section>
         </div>
-        <div v-else-if="theme === 'bento'" class="bento-grid">
-          <article v-for="s in paged" :key="s.id" class="bento-card clickable" @click="openDetail(s)">
+        <div v-else-if="effectiveTheme === 'bento'" class="bento-grid">
+          <article v-for="s in paged" :key="s.id" class="bento-card clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
             <header><div><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></div>
               <span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></header>
             <div class="bento-region">{{ regionLabel(s.region) }}</div>
@@ -1010,16 +1173,16 @@ const app = createApp({
             </div>
           </article>
         </div>
-        <div v-else-if="theme === 'terminal'" class="term-list">
-          <div v-for="s in paged" :key="s.id" class="term-row clickable" @click="openDetail(s)">
+        <div v-else-if="effectiveTheme === 'terminal'" class="term-list">
+          <div v-for="s in paged" :key="s.id" class="term-row clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
             <span>[{{ s.status === 'online' ? 'OK' : 'DOWN' }}]</span><b>{{ s.name }}</b><span>{{ s.host }}</span>
             <span>CPU {{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '--' }}</span>
             <span>MEM {{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '--' }}</span>
             <span>{{ regionLabel(s.region) }}</span>
           </div>
         </div>
-        <div v-else-if="theme === 'swiss'" class="swiss-list">
-          <div v-for="(s, i) in paged" :key="s.id" class="swiss-row clickable" @click="openDetail(s)">
+        <div v-else-if="effectiveTheme === 'swiss'" class="swiss-list">
+          <div v-for="(s, i) in paged" :key="s.id" class="swiss-row clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
             <span class="swiss-no">{{ String(i + 1).padStart(2, '0') }}</span>
             <div><b>{{ s.name }}</b><div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div></div>
             <span>{{ STATUS_LABEL[s.status] }}</span>
@@ -1027,16 +1190,16 @@ const app = createApp({
             <span>{{ s.cpu_cores }} vCPU / {{ s.metrics.memory_total_gb.toFixed(0) }} GB</span>
           </div>
         </div>
-        <div v-else-if="theme === 'minimal'" class="min-list">
-          <div v-for="s in paged" :key="s.id" class="min-row clickable" @click="openDetail(s)">
+        <div v-else-if="effectiveTheme === 'minimal'" class="min-list">
+          <div v-for="s in paged" :key="s.id" class="min-row clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
             <span class="status" :class="s.status"><i></i></span>
             <div class="min-main"><b>{{ s.name }}</b><span class="sub">{{ regionLabel(s.region) }}</span></div>
             <span class="sub">{{ s.host }}</span>
             <b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : t('offline') }}</b>
           </div>
         </div>
-        <div v-else-if="theme === 'glass' || theme === 'gradient' || theme === 'neumorph'" class="tile-grid">
-          <article v-for="s in paged" :key="s.id" class="tile clickable" @click="openDetail(s)">
+        <div v-else-if="effectiveTheme === 'glass' || effectiveTheme === 'gradient' || effectiveTheme === 'neumorph'" class="tile-grid">
+          <article v-for="s in paged" :key="s.id" class="tile clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
             <header><b>{{ s.name }}</b><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></header>
             <div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div>
             <div class="tile-metrics">
@@ -1053,7 +1216,7 @@ const app = createApp({
             <th>CPU</th><th class="hide-mobile">{{ t('memory') }}</th><th class="hide-mobile">{{ t('disk') }}</th>
             <th class="hide-mobile">{{ t('region') }}</th><th v-if="canWrite"></th></tr></thead>
           <tbody>
-            <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)">
+            <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)" :draggable="canWrite && !groupMode" :class="{dragging: dragId === s.id, 'drag-over': dragOverId === s.id}" @dragstart="onDragStart($event, s)" @dragover="onDragOver($event, s)" @drop="onDrop($event, s)" @dragend="onDragEnd" :title="canWrite && !groupMode ? t('dragHint') : ''">
               <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div>
                 <div class="sub expiry" v-if="s.expires_at">⏰ {{ expiryLabel(s) }}{{ s.price ? ' · ' + s.price : '' }}</div></td>
               <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span>
@@ -1093,6 +1256,59 @@ const app = createApp({
           <button class="btn small" :disabled="page <= 1" @click="page--">{{ t('prev') }}</button>
           <button class="btn small" :disabled="page >= pageCount" @click="page++">{{ t('next') }}</button>
         </div>
+      </section>
+
+      <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>{{ t('monitors') }}</h2></div>
+        <div v-if="!monitors.length" class="empty">{{ t('monitorEmpty') }}</div>
+        <table v-else>
+          <tbody>
+            <tr v-for="m in monitors" :key="m.id">
+              <td><span class="status" :class="m.status === 'up' ? 'online' : m.status === 'down' ? 'offline' : 'unknown'"><i></i>{{ m.status === 'up' ? t('monitorUp') : m.status === 'down' ? t('monitorDown') : t('unknown') }}</span></td>
+              <td><b>{{ m.name }}</b><div class="sub">{{ m.type.toUpperCase() }} · {{ m.target }}</div></td>
+              <td class="sub">{{ t('latency') }} {{ m.last_checked_at ? Math.round(m.latency_ms) + ' ms' : '—' }}
+                <div v-if="m.last_error" class="sub">{{ m.last_error }}</div></td>
+              <td class="sub">{{ t('lastChecked') }} {{ m.last_checked_at ? fmtDate(m.last_checked_at) : '—' }}</td>
+              <td v-if="canWrite"><button class="btn small danger" @click="removeMonitor(m)">{{ t('del') }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <form v-if="canWrite" @submit.prevent="addMonitor" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;align-items:end">
+          <label class="field" style="flex:1;min-width:140px">{{ t('monitorName') }}
+            <input class="input" v-model="monitorForm.name" required maxlength="100"></label>
+          <label class="field">{{ t('type') || 'Type' }}
+            <select class="input" v-model="monitorForm.type">
+              <option value="http">HTTP</option><option value="tcp">TCP</option>
+            </select></label>
+          <label class="field" style="flex:2;min-width:200px">{{ t('monitorTarget') }}
+            <input class="input" v-model="monitorForm.target" required
+                   :placeholder="monitorForm.type === 'http' ? 'https://example.com/health' : 'example.com:443'"></label>
+          <label class="field" style="width:130px">{{ t('monitorInterval') }}
+            <input class="input" type="number" min="1" max="1440" v-model.number="monitorForm.interval_minutes"></label>
+          <button class="btn primary">{{ t('addMonitor') }}</button>
+        </form>
+      </section>
+      <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>{{ t('pingChecks') }}</h2><span class="sub">{{ t('pingCheckSub') }}</span></div>
+        <div v-if="!pingChecks.length" class="empty">{{ t('pingEmpty') }}</div>
+        <table v-else>
+          <tbody>
+            <tr v-for="c in pingChecks" :key="c.id">
+              <td><span class="status" :class="c.status === 'ok' ? 'online' : c.status === 'overdue' ? 'offline' : 'unknown'"><i></i>{{ c.status === 'ok' ? t('pingOk') : c.status === 'overdue' ? t('pingOverdue') : t('pingWaiting') }}</span></td>
+              <td><b>{{ c.name }}</b><div class="sub">{{ t('pingPeriod') }}: {{ c.period_minutes }}</div></td>
+              <td class="sub">{{ t('lastPing') }} {{ c.last_ping_at ? fmtDate(c.last_ping_at) : t('neverPinged') }}</td>
+              <td><button class="btn small" @click="copyPingUrl(c)">{{ t('copyPingUrl') }}</button>
+                <button v-if="canWrite" class="btn small danger" @click="removePingCheck(c)">{{ t('del') }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <form v-if="canWrite" @submit.prevent="addPingCheck" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;align-items:end">
+          <label class="field" style="flex:1;min-width:160px">{{ t('monitorName') }}
+            <input class="input" v-model="pingForm.name" required maxlength="100"></label>
+          <label class="field" style="width:150px">{{ t('pingPeriod') }}
+            <input class="input" type="number" min="1" max="10080" v-model.number="pingForm.period_minutes"></label>
+          <button class="btn primary">{{ t('addPingCheck') }}</button>
+        </form>
       </section>
       <div class="footer-note"><span>{{ t('footer') }}</span><span>{{ t('updated') }} {{ updatedAt }}</span></div>
     </template>
@@ -1186,7 +1402,7 @@ const app = createApp({
           <div><div class="k">{{ t('infoCpuModel') }}</div><div class="v">{{ detail.cpu_model || t('waitingAgent') }}</div></div>
           <div><div class="k">{{ t('infoUptime') }}</div><div class="v">{{ detail.uptime }}</div></div>
           <div v-if="detail.tags.length"><div class="k">{{ t('infoTags') }}</div><div class="v">{{ detail.tags.join(', ') }}</div></div>
-          <div v-if="detail.notes"><div class="k">{{ t('infoNotes') }}</div><div class="v">{{ detail.notes }}</div></div>
+          <div v-if="detail.notes" class="notes-row"><div class="k">{{ t('infoNotes') }}</div><div class="v markdown" v-html="renderMarkdown(detail.notes)"></div></div>
           <div><div class="k">{{ t('infoCreated') }}</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
           <div v-if="detail.expires_at"><div class="k">{{ t('infoExpires') }}</div><div class="v">{{ expiryLabel(detail) }}</div></div>
           <div v-if="detail.price"><div class="k">{{ t('price') }}</div><div class="v">{{ detail.price }}</div></div>
@@ -1308,7 +1524,7 @@ const app = createApp({
         <label class="field" style="flex:1">{{ t('expiresDate') }}<input class="input" type="date" v-model="form.expires_at"></label>
         <label class="field" style="flex:1">{{ t('price') }}<input class="input" v-model="form.price" maxlength="64" :placeholder="t('pricePh')"></label>
       </div>
-      <label class="field">{{ t('notes') }}<textarea class="input" v-model="form.notes" maxlength="2000" rows="3"></textarea></label>
+      <label class="field">{{ t('notes') }}<textarea class="input" v-model="form.notes" maxlength="2000" rows="5" :placeholder="t('notesPh')"></textarea></label>
       <div v-if="formError" class="form-error">{{ formError }}</div>
       <div class="dialog-actions">
         <button type="button" class="btn" @click="formDialog.close()">{{ t('cancel') }}</button>

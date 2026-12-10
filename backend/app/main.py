@@ -29,7 +29,11 @@ from backend.app.schemas import (
     DashboardSummary,
     HistoryResponse,
     Metrics,
+    MonitorCreate,
+    MonitorOut,
     MonthlyTraffic,
+    PingCheckCreate,
+    PingCheckOut,
     RegisterRequest,
     AgentTokenRotateRequest,
     ApiTokenCreateRequest,
@@ -41,6 +45,7 @@ from backend.app.schemas import (
     Server,
     ServerCreate,
     ServerCreateResponse,
+    ServerOrderRequest,
     ServerUpdate,
     TokenResponse,
     UserOut,
@@ -112,6 +117,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         provider.initialize()
         if hasattr(provider, "seed_admin_from_env"):
             provider.seed_admin_from_env()
+        if hasattr(provider, "seed_demo_mode"):
+            try:
+                provider.seed_demo_mode()
+            except Exception:
+                logger.exception("demo seed failed")
+        try:
+            from backend.app.version import start_version_loop
+
+            start_version_loop()
+        except Exception:
+            pass
         try:
             from backend.app.alerts import start_alert_loop
 
@@ -131,13 +147,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 AGENT_LATEST_VERSION = "0.3.0"
 
-app = FastAPI(title="VPS 管理面板", version="0.2.0", lifespan=lifespan)
+from backend.app.version import current_version as _panel_version
+
+app = FastAPI(title="Nexus", version=_panel_version(), lifespan=lifespan)
 
 
 @app.middleware("http")
 async def security_and_auth(request: Request, call_next):
     response = None
-    if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_API_PATHS:
+    if (request.url.path.startswith("/api/")
+            and request.url.path not in PUBLIC_API_PATHS
+            and not request.url.path.startswith("/api/ping/")):
         if _auth_enforced():
             user = _current_user(request)
             api_token = None
@@ -215,6 +235,14 @@ def health() -> dict:
         logger.error("Health check failed: %s", error)
         raise HTTPException(status_code=503, detail="Database unavailable") from error
     return {"status": "ok"}
+
+
+@app.get("/api/version")
+def panel_version() -> dict:
+    """Current version + cached GitHub latest (checked daily in background)."""
+    from backend.app.version import version_info
+
+    return version_info()
 
 
 def _actor(request: Request) -> str:
@@ -328,9 +356,13 @@ def setup_deploy(payload: dict) -> dict:
 @app.get("/api/auth/status")
 def auth_status(request: Request) -> dict:
     user = _current_user(request)
+    from backend.app.providers.factory import demo_enabled
+
+    demo = demo_enabled()
     return {
         "auth_required": _auth_enforced(),
-        "needs_setup": not (hasattr(provider, "has_admin") and provider.has_admin()),
+        "demo": demo,
+        "needs_setup": not demo and not (hasattr(provider, "has_admin") and provider.has_admin()),
         "needs_deploy": __import__("backend.app.setup_wizard", fromlist=["needs_deploy"]).needs_deploy(),
         "authenticated": user is not None,
         "user": _user_out(user).model_dump() if user else None,
@@ -617,6 +649,16 @@ def create_server(data: ServerCreate, request: Request) -> ServerCreateResponse:
     return ServerCreateResponse(**server.model_dump(), agent_token=token)
 
 
+@app.put("/api/servers/order")
+def reorder_servers(payload: ServerOrderRequest, request: Request) -> dict:
+    """Persist drag-and-drop server order (ids in display order)."""
+    if not hasattr(provider, "set_server_order"):
+        raise HTTPException(status_code=503, detail="Ordering unavailable")
+    order = provider.set_server_order(payload.ids)
+    _audit(request, "调整服务器顺序", "{} 台".format(len(order)))
+    return {"ok": True, "ids": order}
+
+
 @app.get("/api/servers/{server_id}", response_model=Server)
 def get_server(server_id: str) -> Server:
     """Return a single server or a 404 response."""
@@ -771,3 +813,69 @@ def server_history_csv(
         buffer.getvalue(), media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="{}"'.format(filename)},
     )
+
+
+def _validate_monitor_target(type_: str, target: str) -> str:
+    target = target.strip()
+    if type_ == "http":
+        if not (target.startswith("http://") or target.startswith("https://")):
+            raise HTTPException(status_code=400, detail="HTTP monitor target must be a URL")
+    else:
+        host, sep, port = target.rpartition(":")
+        if not sep or not host.strip() or not port.isdigit() or not (1 <= int(port) <= 65535):
+            raise HTTPException(status_code=400, detail="TCP monitor target must be host:port")
+    return target
+
+
+@app.get("/api/monitors", response_model=list[MonitorOut])
+def list_monitors() -> list:
+    return provider.list_monitors() if hasattr(provider, "list_monitors") else []
+
+
+@app.post("/api/monitors", response_model=MonitorOut, status_code=201)
+def create_monitor(payload: MonitorCreate, request: Request) -> dict:
+    target = _validate_monitor_target(payload.type, payload.target)
+    entry = provider.create_monitor(
+        payload.name, payload.type, target, payload.interval_minutes)
+    _audit(request, "添加服务探活", entry["name"])
+    return entry
+
+
+@app.delete("/api/monitors/{monitor_id}")
+def delete_monitor(monitor_id: str, request: Request) -> dict:
+    if not provider.delete_monitor(monitor_id):
+        raise HTTPException(status_code=404, detail="Monitor not found")
+    _audit(request, "删除服务探活", monitor_id)
+    return {"id": monitor_id, "deleted": True}
+
+
+@app.get("/api/checks", response_model=list[PingCheckOut])
+def list_ping_checks() -> list:
+    return provider.list_ping_checks() if hasattr(provider, "list_ping_checks") else []
+
+
+@app.post("/api/checks", response_model=PingCheckOut, status_code=201)
+def create_ping_check(payload: PingCheckCreate, request: Request) -> dict:
+    entry = provider.create_ping_check(payload.name, payload.period_minutes)
+    _audit(request, "添加心跳监测", entry["name"])
+    return entry
+
+
+@app.delete("/api/checks/{check_id}")
+def delete_ping_check(check_id: str, request: Request) -> dict:
+    if not provider.delete_ping_check(check_id):
+        raise HTTPException(status_code=404, detail="Ping check not found")
+    _audit(request, "删除心跳监测", check_id)
+    return {"id": check_id, "deleted": True}
+
+
+@app.get("/api/ping/{token}")
+def ping_check(token: str, request: Request) -> dict:
+    """Public dead-man's-switch endpoint: cron jobs curl this to stay alive."""
+    client = request.client.host if request.client else "unknown"
+    if not _heartbeat_limiter.allow("ping:" + client):
+        raise HTTPException(status_code=429, detail="Ping rate limit exceeded")
+    entry = provider.ping_check(token) if hasattr(provider, "ping_check") else None
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Unknown ping token")
+    return {"ok": True, "name": entry["name"], "last_ping_at": entry["last_ping_at"]}
