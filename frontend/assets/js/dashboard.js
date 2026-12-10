@@ -100,8 +100,16 @@ const app = createApp({
     };
     function regionLabel(region) {
       if (!region) return "等待探测";
-      const zh = COUNTRY_ZH[region.split("·")[0].trim()];
-      return flagFor(region) + " " + region + (zh ? "（" + zh + "）" : "");
+      const parts = region.split("·").map((x) => x.trim());
+      const countryZh = COUNTRY_ZH[parts[0]];
+      const cityZh = parts[1] ? CITY_ZH[parts[1]] : "";
+      if (countryZh) {
+        return flagFor(region) + " " + countryZh + (cityZh && cityZh !== countryZh ? " · " + cityZh : "");
+      }
+      return flagFor(region) + " " + region;
+    }
+    function regionSub(region) {
+      return region || "";
     }
     const CITY_ZH = {
       "Los Angeles": "洛杉矶", "San Jose": "圣何塞", "San Francisco": "旧金山",
@@ -507,7 +515,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
@@ -630,7 +638,7 @@ const app = createApp({
                 <div class="meter"><span :class="meterClass(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb))"
                   :style="{width: (s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0) + '%'}"></span></div></div></td>
               <td class="hide-mobile">{{ regionLabel(s.region) }}
-                <div class="sub" v-if="datacenterLabel(s.region) !== '—'">🏢 机房：{{ datacenterLabel(s.region) }}</div></td>
+                <div class="sub" v-if="s.region">{{ regionSub(s.region) }}</div></td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
                   <button class="btn small" @click="openForm(s)">编辑</button>
