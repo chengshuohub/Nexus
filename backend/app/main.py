@@ -133,6 +133,8 @@ async def security_and_auth(request: Request, call_next):
                 )
     if response is None:
         response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith(("/assets/", "/servers/")):
+        response.headers["Cache-Control"] = "no-cache"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
