@@ -417,3 +417,5 @@ html[data-theme="terminal"] .info-list .v{margin-top:0}
   html[data-theme="terminal"] .topbar{flex-wrap:wrap;gap:8px;padding:10px 12px}
   html[data-theme="terminal"] .shell{padding-bottom:130px}
 }
+html[data-theme="gradient"] .user-chip{background:rgba(255,255,255,.2);border:none;color:#fff}
+html[data-theme="gradient"] .user-chip .btn{background:rgba(255,255,255,.25);color:#fff;border:none}
