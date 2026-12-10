@@ -17,6 +17,10 @@ const app = createApp({
     const authError = ref("");
     const authBusy = ref(false);
     const THEMES = [
+      { id: "glass", label: "A 深色玻璃" }, { id: "minimal", label: "B 浅色极简" },
+      { id: "terminal", label: "C 终端黑客" }, { id: "bento", label: "D Bento 卡片" },
+      { id: "enterprise", label: "E 企业后台" }, { id: "neumorph", label: "F 拟态柔和" },
+      { id: "gradient", label: "G 渐变活力" }, { id: "swiss", label: "H 瑞士蓝图" },
       { id: "midnight", label: "深空" }, { id: "light", label: "云白" },
       { id: "ocean", label: "海洋" }, { id: "forest", label: "森林" },
       { id: "sunset", label: "落日" }, { id: "violet", label: "紫罗兰" },
