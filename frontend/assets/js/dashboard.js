@@ -710,7 +710,7 @@ const app = createApp({
       <button class="btn" @click="refresh">↻ {{ t('refresh') }}</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">{{ t('userMgmt') }}</button>
       <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" :aria-label="t('switchTheme')">
-        <option v-for="t in THEMES" :key="t.id" :value="t.id">🎨 {{ t('theme_' + t.id) }}</option>
+        <option v-for="th in THEMES" :key="th.id" :value="th.id">🎨 {{ t('theme_' + th.id) }}</option>
       </select>
       <select class="input" style="width:auto;padding:8px 10px" :value="lang" @change="setLang($event.target.value)" :aria-label="t('switchLang')">
         <option value="zh">中文</option>
