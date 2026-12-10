@@ -22,11 +22,42 @@ _lock = threading.Lock()
 _provider = None
 
 
+def _send_email(text: str) -> None:
+    """Optional SMTP email alert: set VPS_PANEL_SMTP_HOST/USER/PASSWORD/TO."""
+    host = os.environ.get("VPS_PANEL_SMTP_HOST", "").strip()
+    to = os.environ.get("VPS_PANEL_ALERT_EMAIL_TO", "").strip()
+    if not host or not to:
+        return
+    try:
+        import smtplib
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg["Subject"] = "VPS 面板告警"
+        msg["From"] = os.environ.get("VPS_PANEL_SMTP_USER", "vps-panel@localhost")
+        msg["To"] = to
+        msg.set_content(text)
+        port = int(os.environ.get("VPS_PANEL_SMTP_PORT", "465"))
+        if port == 465:
+            server = smtplib.SMTP_SSL(host, port, timeout=10)
+        else:
+            server = smtplib.SMTP(host, port, timeout=10)
+            server.starttls()
+        with server:
+            user = os.environ.get("VPS_PANEL_SMTP_USER", "")
+            password = os.environ.get("VPS_PANEL_SMTP_PASSWORD", "")
+            if user:
+                server.login(user, password)
+            server.send_message(msg)
+    except Exception as exc:
+        logger.warning("alert email failed: %s", exc)
+
+
 def _send(text: str) -> None:
     # Always queue for pull-based delivery (e.g. Muse -> Telegram bot),
     # and also POST to a webhook when one is configured.
     if _provider is not None and hasattr(_provider, "queue_alert"):
         _provider.queue_alert(text)
+    _send_email(text)
     url = os.environ.get("VPS_PANEL_ALERT_WEBHOOK_URL", "").strip()
     if not url:
         logger.warning("ALERT queued: %s", text)

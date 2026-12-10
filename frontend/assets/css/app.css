@@ -340,3 +340,80 @@ html[data-theme="enterprise"] .side-item{padding:12px 14px}
 html[data-theme="glass"] .topbar{background:rgba(10,18,40,.92)}
 .input:disabled{opacity:.55;background:rgba(127,140,170,.12);cursor:not-allowed}
 td.hide-mobile:nth-child(3){min-width:190px}
+
+/* ===== 图表悬停：十字线 + 数值提示 ===== */
+.chart-wrap{position:relative}
+.chart-wrap svg{width:100%;height:110px;display:block;margin-top:8px}
+.chart-crosshair{position:absolute;top:0;bottom:0;width:1px;background:var(--accent);opacity:.65;pointer-events:none;transform:translateX(-.5px)}
+.chart-tooltip{position:absolute;top:6px;transform:translateX(-50%);pointer-events:none;z-index:5;
+  background:var(--bg-soft);color:var(--text);border:1px solid var(--card-border);border-radius:10px;
+  padding:7px 10px;font-size:12px;line-height:1.55;white-space:nowrap;box-shadow:var(--shadow)}
+.chart-tooltip-time{color:var(--muted);font-size:11px}
+
+/* ===== 详情页主题差异：企业后台 / Bento / 终端 ===== */
+/* 企业后台：紧凑三列、左侧色条、信息表格式两列 */
+html[data-theme="enterprise"] .detail-grid{grid-template-columns:repeat(3,1fr);gap:14px}
+html[data-theme="enterprise"] .chart-card{border-radius:10px;border-left:4px solid var(--accent-2);padding:14px 16px;box-shadow:none}
+html[data-theme="enterprise"] .chart-card:hover{transform:none}
+html[data-theme="enterprise"] .chart-card .big{font-size:22px}
+html[data-theme="enterprise"] .mini-grid{grid-template-columns:repeat(6,1fr);gap:10px}
+html[data-theme="enterprise"] .mini-card{border-radius:10px;padding:12px 14px}
+html[data-theme="enterprise"] .info-list{grid-template-columns:repeat(2,1fr);gap:0;padding:6px 20px}
+html[data-theme="enterprise"] .info-list>div{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid var(--card-border)}
+html[data-theme="enterprise"] .info-list .v{margin-top:0;text-align:right}
+/* Bento：非对称拼贴、首卡跨两列、渐变卡面、大数字 */
+html[data-theme="bento"] .detail-grid{grid-template-columns:repeat(4,1fr);gap:14px}
+html[data-theme="bento"] .detail-grid .chart-card:first-child{grid-column:span 2;background:linear-gradient(135deg,#312e81,#1e1b4b)}
+html[data-theme="bento"] .detail-grid .chart-card:nth-child(2){background:linear-gradient(135deg,#0c3a5c,#082f49)}
+html[data-theme="bento"] .detail-grid .chart-card:nth-child(3){background:linear-gradient(135deg,#5b3a0e,#451a03)}
+html[data-theme="bento"] .detail-grid .chart-card:nth-child(7){grid-column:span 2 !important}
+html[data-theme="bento"] .chart-card{border-radius:24px;padding:22px}
+html[data-theme="bento"] .chart-card .big{font-size:38px}
+html[data-theme="bento"] .mini-card{border-radius:20px}
+html[data-theme="bento"] .info-list{grid-template-columns:repeat(3,1fr)}
+/* 终端：两列密集、虚线框、标题带 > 前缀、信息单列日志式 */
+html[data-theme="terminal"] .detail-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+html[data-theme="terminal"] .chart-card{border-style:dashed;padding:12px 14px;background:#000}
+html[data-theme="terminal"] .chart-card:hover{transform:none;box-shadow:none}
+html[data-theme="terminal"] .chart-card h3{text-transform:uppercase;letter-spacing:1.5px;color:var(--accent)}
+html[data-theme="terminal"] .chart-card h3::before{content:"> "}
+html[data-theme="terminal"] .chart-card svg{height:88px}
+html[data-theme="terminal"] .mini-grid{gap:8px}
+html[data-theme="terminal"] .mini-card{border:1px dashed var(--card-border);border-radius:0;background:#000}
+html[data-theme="terminal"] .info-list{grid-template-columns:1fr;gap:0;padding:8px 18px}
+html[data-theme="terminal"] .info-list>div{display:flex;gap:16px;padding:7px 0;border-bottom:1px dashed var(--card-border)}
+html[data-theme="terminal"] .info-list .k{min-width:130px}
+html[data-theme="terminal"] .info-list .v{margin-top:0}
+
+/* ===== 手机端适配 ===== */
+@media (max-width:900px){
+  .shell{padding:14px 12px 44px}
+  .stats{grid-template-columns:repeat(2,1fr) !important;gap:10px}
+  .stat{padding:14px}
+  .stat .value{font-size:26px}
+  .detail-grid{grid-template-columns:1fr !important}
+  .detail-grid .chart-card{grid-column:auto !important}
+  .mini-grid{grid-template-columns:repeat(2,1fr) !important}
+  .info-list{grid-template-columns:1fr 1fr}
+  html[data-theme="enterprise"] .info-list{grid-template-columns:1fr}
+  html[data-theme="terminal"] .info-list{grid-template-columns:1fr}
+  .page-head h1{font-size:24px}
+  .panel-head .input{flex:1 1 140px}
+  /* 表格横向滚动，不挤压列 */
+  .panel{overflow-x:auto}
+  .panel table{min-width:760px}
+  html[data-theme="bento"] .panel table,html[data-theme="gradient"] .panel table{min-width:0}
+  .bento-grid,.tile-grid{grid-template-columns:1fr;padding:12px}
+  .swiss-row{grid-template-columns:40px 1fr 90px}
+  /* 企业后台：侧边栏变顶部横排 */
+  html[data-theme="enterprise"] .shell{padding:14px 12px 44px}
+  html[data-theme="enterprise"] .topbar{position:static;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-radius:12px;padding:12px}
+  html[data-theme="enterprise"] .brand{margin:0 auto 0 0}
+  html[data-theme="enterprise"] .side-menu{flex-direction:row;width:auto;overflow-x:auto;margin:0;order:3;flex-basis:100%}
+  html[data-theme="enterprise"] .side-item{white-space:nowrap;padding:8px 12px}
+  html[data-theme="enterprise"] .topbar .btn,html[data-theme="enterprise"] .topbar select{width:auto}
+  html[data-theme="enterprise"] .user-chip{margin-top:0}
+  /* 终端底栏在小屏允许换行 */
+  html[data-theme="terminal"] .topbar{flex-wrap:wrap;gap:8px;padding:10px 12px}
+  html[data-theme="terminal"] .shell{padding-bottom:130px}
+}

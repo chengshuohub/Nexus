@@ -1,7 +1,51 @@
 # VPS 管理面板
 
-一个可通过 VPS Agent 获取真实主机指标的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 Vue 3（本地 vendored，无构建步骤）。服务器配置默认保存到 SQLite，也支持显式切换到 MySQL。Agent 不使用 SSH，不保存密码或私钥。
+个人 VPS 监控管理面板：Agent 心跳上报真实指标，浏览器里管理全部服务器。后端 Python + FastAPI，前端 Vue 3（本地 vendored，无构建步骤）。Agent 不使用 SSH，不保存密码或私钥。
 
+## 功能一览
+
+- **监控**：CPU/内存/磁盘/网络/负载/进程/Swap/累计流量，详情页多图表 + 每月流量统计，离线自动判定
+- **账号权限**：OAuth2 登录、数据库用户、管理员/操作员/查看者三级角色，注册关闭、管理员建号
+- **首次部署向导**：浏览器里选 SQLite 临时库或 MySQL，测试连接、自动建表、热切换
+- **八套独立主题**：深色玻璃、浅色极简、终端黑客、Bento 卡片、企业后台、拟态柔和、渐变活力、瑞士蓝图，切换即时生效
+- **告警**：离线、CPU/磁盘超阈值、到期提醒，Webhook 推送
+- **管理**：批量添加、一行部署命令、到期/价格、服务商与标签筛选、分页、审计日志、备份导出
+- **Agent**：一行命令部署、自动更新、Token 轮换需密码确认，支持 Linux 与 macOS
+
+## 主题效果图
+
+| 深色玻璃 | 浅色极简 | 终端黑客 | Bento 卡片 |
+|---|---|---|---|
+| ![深色玻璃](docs/screenshots/glass.jpg) | ![浅色极简](docs/screenshots/minimal.jpg) | ![终端黑客](docs/screenshots/terminal.jpg) | ![Bento](docs/screenshots/bento.jpg) |
+| 企业后台 | 拟态柔和 | 渐变活力 | 瑞士蓝图 |
+| ![企业后台](docs/screenshots/enterprise.jpg) | ![拟态柔和](docs/screenshots/neumorph.jpg) | ![渐变活力](docs/screenshots/gradient.jpg) | ![瑞士蓝图](docs/screenshots/swiss.jpg) |
+
+## Docker 一键部署（推荐）
+
+```bash
+git clone https://github.com/chengshuohub/vps-panel.git
+cd vps-panel
+docker compose up -d
+```
+
+打开 <http://127.0.0.1:8000>，首次访问进入部署向导选数据库，数据持久化在 `./data/`。
+
+## 手动部署
+
+```bash
+git clone https://github.com/chengshuohub/vps-panel.git
+cd vps-panel
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+## 首次部署向导
+
+全新部署打开浏览器会自动进入向导：选择 **SQLite 临时数据库**（单文件、开箱即用）或 **MySQL**（填主机/端口/库名/账号/密码，可测试连接），点「开始部署」后自动建表并热切换，无需重启；接着创建管理员账号。部署完成后向导锁死。已有环境变量配置的部署不会出现向导。
+
+---
 ## 功能
 
 - 仪表盘统计服务器总数、在线数、离线数及平均 CPU 使用率。
@@ -38,7 +82,7 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 面板使用 OAuth2.0 密码模式登录，用户数据保存在数据库 `users` 表（密码 PBKDF2 哈希存储），登录后签发 JWT 访问令牌。
 
 - **管理员种子账号**：启动时若设置了 `VPS_PANEL_ADMIN_PASSWORD`（或旧的 `VPS_PANEL_PASSWORD`），会自动创建管理员账号（用户名由 `VPS_PANEL_ADMIN_USERNAME` 指定，默认 `admin`）。公网部署务必设置。
-- **注册**：任何人可注册新账号，**默认只有查看权限**（只读），无法自选权限。
+- **注册**：无管理员时首次访问创建管理员；之后注册关闭，账号只能由管理员创建（默认查看权限）。
 - **角色**：`viewer` 查看者（只读）、`operator` 操作员（可增删改服务器、重置 Agent Token）、`admin` 管理员（全部权限 + 在「用户管理」页为用户分配角色）。
 - 全新安装且未设置管理员环境变量时，第一个注册的用户成为管理员，避免无人能分配权限；已有用户后注册一律为查看者。
 - Agent 心跳接口不受面板登录影响，仍用各自的 Token 鉴权。

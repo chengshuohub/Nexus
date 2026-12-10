@@ -404,6 +404,20 @@ def test_alert() -> dict:
     return {"ok": True}
 
 
+@app.get("/api/admin/backup")
+def admin_backup() -> dict:
+    """Export servers, users (no password hashes) and audit log as JSON."""
+    from datetime import datetime, timezone
+    servers = [s.model_dump(mode="json") for s in provider.list_servers()]
+    users = [_user_out(u).model_dump() for u in provider.list_users()] if hasattr(provider, "list_users") else []
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "servers": servers,
+        "users": users,
+        "audit": provider.audit_log() if hasattr(provider, "audit_log") else [],
+    }
+
+
 @app.get("/api/admin/audit")
 def admin_audit() -> list:
     return provider.audit_log() if hasattr(provider, "audit_log") else []

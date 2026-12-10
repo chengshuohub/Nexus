@@ -3,8 +3,60 @@
 // Nexus VPS panel — Vue 3 single-page app (no build step).
 const { createApp, ref, reactive, computed, onMounted, onUnmounted } = Vue;
 
-const ROLE_LABEL = { viewer: "查看者", operator: "操作员", admin: "管理员" };
-const STATUS_LABEL = { online: "在线", offline: "离线", unknown: "未知" };
+const I18N = {
+  zh: {
+    overview:"总览", servers:"服务器", usersAudit:"用户与审计", refresh:"刷新", userMgmt:"用户管理",
+    logout:"退出", dashboard:"服务器总览", dashboardSub:"监控你的基础设施运行状态与资源使用情况。",
+    total:"服务器总数", onlineServers:"在线服务器", offlineServers:"离线服务器", expiring:"14 天内到期",
+    avgCpu:"平均 CPU 使用率", trend:"全部服务器趋势（24h）", trendLegend:"紫=平均 CPU% · 蓝=下载 MB/s · 绿=上传 MB/s",
+    searchPh:"搜索名称或 IP…", allStatus:"全部状态", allProviders:"全部服务商", allTags:"全部标签",
+    bulkAdd:"批量添加", addServer:"＋ 添加服务器", empty:"没有符合条件的服务器", edit:"编辑", del:"删除",
+    memory:"内存", disk:"磁盘", config:"配置", region:"区域", status:"状态", server:"服务器",
+    online:"在线", offline:"离线", unknown:"未知", viewer:"查看者", operator:"操作员", admin:"管理员",
+    prev:"上一页", next:"下一页", pageInfo:"共 {n} 台 · 第 {p} / {c} 页",
+    footer:"实时同步自 Agent · 每 30 秒自动刷新", updated:"更新于",
+    back:"← 返回总览", cpuUsage:"CPU 使用率", network:"网络速率", load1:"系统负载（1 分钟）",
+    memoryUsed:"内存用量", monthlyTraffic:"每月流量", instanceInfo:"实例信息", resetToken:"重置 Token",
+    avg:"平均", peak:"峰值", expired:"已到期", expiresIn:"{d} 天后到期", expiresOn:"{d} 到期",
+    local:"🏠 本地", localSub:"本机 / 内网", dataAsOf:"数据截至", waitingAgent:"等待 Agent 上报",
+    cores:"核", loadHint:"负载低于核数即健康", totalGb:"总量",
+    usersTitle:"用户管理", usersSub:"新注册用户默认查看权限，管理员可在此分配角色。",
+    createViewerTitle:"为他人创建查看账号", username:"用户名", initPassword:"初始密码",
+    createViewer:"创建查看账号", user:"用户", role:"角色", registeredAt:"注册时间",
+    assignRole:"分配权限", actions:"操作", auditLog:"操作审计日志", noRecords:"暂无记录",
+    time:"时间", actor:"操作者", action:"操作", target:"对象", resetPassword:"重置密码", you:"（你）",
+    login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
+    theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
+    theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
+    switchTheme:"切换主题", switchLang:"切换语言"
+  },
+  en: {
+    overview:"Overview", servers:"Servers", usersAudit:"Users & Audit", refresh:"Refresh", userMgmt:"Users",
+    logout:"Log out", dashboard:"Server Overview", dashboardSub:"Monitor your infrastructure status and resource usage.",
+    total:"Total Servers", onlineServers:"Online", offlineServers:"Offline", expiring:"Expiring in 14 days",
+    avgCpu:"Average CPU", trend:"All Servers Trend (24h)", trendLegend:"Purple=avg CPU% · Blue=download MB/s · Green=upload MB/s",
+    searchPh:"Search name or IP…", allStatus:"All statuses", allProviders:"All providers", allTags:"All tags",
+    bulkAdd:"Bulk Add", addServer:"＋ Add Server", empty:"No matching servers", edit:"Edit", del:"Delete",
+    memory:"Memory", disk:"Disk", config:"Config", region:"Region", status:"Status", server:"Server",
+    online:"Online", offline:"Offline", unknown:"Unknown", viewer:"Viewer", operator:"Operator", admin:"Admin",
+    prev:"Prev", next:"Next", pageInfo:"{n} servers · Page {p} / {c}",
+    footer:"Synced from Agent · auto-refresh every 30s", updated:"Updated",
+    back:"← Back", cpuUsage:"CPU Usage", network:"Network", load1:"Load (1 min)",
+    memoryUsed:"Memory Used", monthlyTraffic:"Monthly Traffic", instanceInfo:"Instance Info", resetToken:"Reset Token",
+    avg:"Avg", peak:"Peak", expired:"Expired", expiresIn:"Expires in {d}d", expiresOn:"Expires {d}",
+    local:"🏠 Local", localSub:"Local / LAN", dataAsOf:"Data as of", waitingAgent:"Waiting for Agent",
+    cores:"cores", loadHint:"Healthy when load is below core count", totalGb:"Total",
+    usersTitle:"User Management", usersSub:"New users are viewers by default; admins assign roles here.",
+    createViewerTitle:"Create a viewer account", username:"Username", initPassword:"Initial password",
+    createViewer:"Create viewer", user:"User", role:"Role", registeredAt:"Registered",
+    assignRole:"Assign role", actions:"Actions", auditLog:"Audit Log", noRecords:"No records",
+    time:"Time", actor:"Actor", action:"Action", target:"Target", resetPassword:"Reset password", you:"(you)",
+    login:"Log In", createAdmin:"Create Admin Account", password:"Password",
+    theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
+    theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
+    switchTheme:"Switch theme", switchLang:"Switch language"
+  }
+};
 
 const app = createApp({
   setup() {
@@ -28,6 +80,23 @@ const app = createApp({
     ];
     const savedTheme = localStorage.getItem("vps-panel-theme");
     const theme = ref(THEMES.some((x) => x.id === savedTheme) ? savedTheme : "glass");
+    const lang = ref(localStorage.getItem("vps-panel-lang") === "en" ? "en" : "zh");
+    function t(key, vars) {
+      let s = (I18N[lang.value] && I18N[lang.value][key]) || I18N.zh[key] || key;
+      if (vars) for (const k in vars) s = s.replace("{" + k + "}", vars[k]);
+      return s;
+    }
+    function setLang(v) {
+      lang.value = v === "en" ? "en" : "zh";
+      localStorage.setItem("vps-panel-lang", lang.value);
+      document.documentElement.lang = lang.value === "en" ? "en" : "zh-CN";
+    }
+    const STATUS_LABEL = computed(() => ({
+      online: t("online"), offline: t("offline"), unknown: t("unknown")
+    }));
+    const ROLE_LABEL = computed(() => ({
+      viewer: t("viewer"), operator: t("operator"), admin: t("admin")
+    }));
 
     const view = ref("dashboard"); // dashboard | detail | users
     const summary = ref({ total_servers: 0, online_servers: 0, offline_servers: 0, average_cpu_percent: 0 });
@@ -103,8 +172,7 @@ const app = createApp({
       "Serbia": "塞尔维亚", "Hungary": "匈牙利", "Slovakia": "斯洛伐克", "Slovenia": "斯洛文尼亚"
     };
     function regionLabel(region) {
-      if (!region || region === "未知") return "🏠 本地";
-      if (region === "本地") return "🏠 本地";
+      if (!region || region === "未知" || region === "本地") return t("local");
       const parts = region.split("·").map((x) => x.trim());
       const countryZh = COUNTRY_ZH[parts[0]];
       const cityZh = parts[1] ? CITY_ZH[parts[1]] : "";
@@ -114,7 +182,7 @@ const app = createApp({
       return flagFor(region) + " " + region;
     }
     function regionSub(region) {
-      return (!region || region === "未知") ? "本机 / 内网" : region;
+      return (!region || region === "未知") ? t("localSub") : region;
     }
     const CITY_ZH = {
       "Los Angeles": "洛杉矶", "San Jose": "圣何塞", "San Francisco": "旧金山",
@@ -164,7 +232,7 @@ const app = createApp({
     function expiryLabel(s) {
       if (!s.expires_at) return "";
       const days = Math.ceil((new Date(s.expires_at) - Date.now()) / 86400000);
-      return days < 0 ? "已到期" : days <= 14 ? days + " 天后到期" : s.expires_at + " 到期";
+      return days < 0 ? t("expired") : days <= 14 ? t("expiresIn", { d: days }) : t("expiresOn", { d: s.expires_at });
     }
     function dashPoints(key, maxValue) {
       const points = dashTrend.value || [];
@@ -212,7 +280,7 @@ const app = createApp({
     const meterClass = (value) => (value >= 90 ? "danger" : value >= 75 ? "warn" : "");
     const fmtDate = (value) => {
       const d = new Date(value);
-      return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+      return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(lang.value === "en" ? "en-US" : "zh-CN", { dateStyle: "medium", timeStyle: "short" });
     };
     function chartPoints(key, maxValue) {
       const points = trend.value.points || [];
@@ -236,8 +304,26 @@ const app = createApp({
       const values = (trend.value.points || []).map((p) => Number(p[key]) || 0);
       if (!values.length) return "";
       const avg = values.reduce((a, b) => a + b, 0) / values.length;
-      return "平均 " + avg.toFixed(1) + unit + " · 峰值 " + Math.max(...values).toFixed(1) + unit;
+      return t("avg") + " " + avg.toFixed(1) + unit + " · " + t("peak") + " " + Math.max(...values).toFixed(1) + unit;
     }
+    const chartHover = ref(null); // {id, index, xPct, time, lines:[{label,value}]}
+    function chartHoverMove(event, id, series) {
+      const points = trend.value.points || [];
+      if (!points.length) { chartHover.value = null; return; }
+      const rect = event.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const index = Math.round(ratio * (points.length - 1));
+      const point = points[index];
+      chartHover.value = {
+        id, index,
+        xPct: points.length <= 1 ? 0 : (index / (points.length - 1)) * 100,
+        time: point.timestamp ? fmtDate(point.timestamp) : "",
+        lines: series.map(([key, label, unit]) => ({
+          label, value: (Number(point[key]) || 0).toFixed(2) + (unit || "")
+        }))
+      };
+    }
+    function chartHoverLeave() { chartHover.value = null; }
     const info = (key, fallback) => {
       const v = detail.value && detail.value.agent_info
         ? detail.value.agent_info[key] : undefined;
@@ -261,7 +347,7 @@ const app = createApp({
       summary.value = sum;
       servers.value = list;
       try { dashTrend.value = await VpsApi.dashboardTrend(); } catch (_) { dashTrend.value = []; }
-      updatedAt.value = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      updatedAt.value = new Date().toLocaleTimeString(lang.value === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     async function loadDetail(id) {
       detail.value = await VpsApi.server(id);
@@ -409,7 +495,7 @@ const app = createApp({
       try {
         await VpsApi.setUserRole(target.id, role);
         target.role = role;
-        showToast("已将 " + target.username + " 设为" + ROLE_LABEL[role]);
+        showToast("已将 " + target.username + " 设为" + ROLE_LABEL.value[role]);
       } catch (error) { showToast(error.message); await loadUsers(); }
     }
 
@@ -447,6 +533,18 @@ const app = createApp({
       a.download = "vps-agent-deploy.txt";
       a.click();
       URL.revokeObjectURL(a.href);
+    }
+    async function exportBackup() {
+      try {
+        const data = await VpsApi.backup();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "vps-panel-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast("备份已导出");
+      } catch (error) { showToast(error.message); }
     }
     async function submitForm() {
       formError.value = "";
@@ -549,9 +647,9 @@ const app = createApp({
       view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
-      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
-      THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
+      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
+      THEMES, setTheme, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
+      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `
@@ -583,7 +681,7 @@ const app = createApp({
     <div class="auth-card">
       <div class="brand"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
-      <h1>{{ needsSetup ? '创建管理员账号' : '登录面板' }}</h1>
+      <h1>{{ needsSetup ? t('createAdmin') : t('login') }}</h1>
       <p>{{ needsSetup ? '数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。'
             : '使用你的账号登录 VPS 管理面板。账号由管理员创建，如需账号请联系管理员。' }}</p>
       <form @submit.prevent="submitAuth">
@@ -605,40 +703,44 @@ const app = createApp({
       <div class="brand" @click="backToDashboard"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <nav v-if="theme === 'enterprise'" class="side-menu">
-        <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">▦ 总览</button>
-        <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">▤ 服务器</button>
-        <button v-if="isAdmin" class="side-item" :class="{active: view === 'users'}" @click="openUsers">⚙ 用户与审计</button>
+        <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">{{ t('overview') }}</button>
+        <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">{{ t('servers') }}</button>
+        <button v-if="isAdmin" class="side-item" :class="{active: view === 'users'}" @click="openUsers">{{ t('usersAudit') }}</button>
       </nav>
-      <button class="btn" @click="refresh">↻ 刷新</button>
-      <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">用户管理</button>
-      <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" aria-label="切换主题">
-        <option v-for="t in THEMES" :key="t.id" :value="t.id">🎨 {{ t.label }}</option>
+      <button class="btn" @click="refresh">↻ {{ t('refresh') }}</button>
+      <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">{{ t('userMgmt') }}</button>
+      <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" :aria-label="t('switchTheme')">
+        <option v-for="t in THEMES" :key="t.id" :value="t.id">🎨 {{ t('theme_' + t.id) }}</option>
+      </select>
+      <select class="input" style="width:auto;padding:8px 10px" :value="lang" @change="setLang($event.target.value)" :aria-label="t('switchLang')">
+        <option value="zh">中文</option>
+        <option value="en">English</option>
       </select>
       <div v-if="user" class="user-chip">
         <span>{{ user.username }}</span>
         <span class="role-badge" :class="user.role">{{ ROLE_LABEL[user.role] }}</span>
-        <button class="btn small" @click="logout">退出</button>
+        <button class="btn small" @click="logout">{{ t('logout') }}</button>
       </div>
     </header>
 
     <!-- dashboard -->
     <template v-if="view === 'dashboard'">
       <div class="page-head">
-        <div><h1>服务器总览</h1><p>监控你的基础设施运行状态与资源使用情况。</p></div>
+        <div><h1>{{ t('dashboard') }}</h1><p>{{ t('dashboardSub') }}</p></div>
       </div>
       <section class="stats">
-        <div class="stat"><div class="label">服务器总数</div><div class="value">{{ summary.total_servers }}</div></div>
-        <div class="stat"><div class="label">在线服务器</div><div class="value">{{ summary.online_servers }}</div></div>
-        <div class="stat"><div class="label">离线服务器</div><div class="value">{{ summary.offline_servers }}</div></div>
-        <div class="stat"><div class="label">14 天内到期</div><div class="value">{{ expiringSoon }}</div></div>
-        <div class="stat"><div class="label">平均 CPU 使用率</div>
+        <div class="stat"><div class="label">{{ t('total') }}</div><div class="value">{{ summary.total_servers }}</div></div>
+        <div class="stat"><div class="label">{{ t('onlineServers') }}</div><div class="value">{{ summary.online_servers }}</div></div>
+        <div class="stat"><div class="label">{{ t('offlineServers') }}</div><div class="value">{{ summary.offline_servers }}</div></div>
+        <div class="stat"><div class="label">{{ t('expiring') }}</div><div class="value">{{ expiringSoon }}</div></div>
+        <div class="stat"><div class="label">{{ t('avgCpu') }}</div>
           <div class="value">{{ Number(summary.average_cpu_percent).toFixed(1) }}<small>%</small></div>
           <div class="meter"><span :style="{width: summary.average_cpu_percent + '%'}"></span></div></div>
       </section>
 
       <section class="panel" style="margin-bottom:16px">
-        <div class="panel-head"><h2>全部服务器趋势（24h）</h2>
-          <span class="sub">紫=平均 CPU% · 蓝=下载 MB/s · 绿=上传 MB/s</span></div>
+        <div class="panel-head"><h2>{{ t('trend') }}</h2>
+          <span class="sub">{{ t('trendLegend') }}</span></div>
         <svg viewBox="0 0 600 110" preserveAspectRatio="none" style="width:100%;height:130px;display:block">
           <line x1="0" y1="27" x2="600" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="600" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="600" y2="82" class="chart-grid"/>
           <polyline class="chart-line line-violet" :points="dashPoints('cpu_percent', 100)"/>
@@ -648,24 +750,24 @@ const app = createApp({
       </section>
       <section class="panel">
         <div class="panel-head">
-          <h2>服务器</h2>
-          <input class="input" v-model="search" type="search" placeholder="搜索名称或 IP…">
+          <h2>{{ t('servers') }}</h2>
+          <input class="input" v-model="search" type="search" :placeholder="t('searchPh')">
           <select class="input" v-model="statusFilter">
-            <option value="all">全部状态</option><option value="online">在线</option>
-            <option value="offline">离线</option><option value="unknown">未知</option>
+            <option value="all">{{ t('allStatus') }}</option><option value="online">{{ t('online') }}</option>
+            <option value="offline">{{ t('offline') }}</option><option value="unknown">{{ t('unknown') }}</option>
           </select>
           <select class="input" v-model="providerFilter" v-if="allProviders.length">
-            <option value="all">全部服务商</option>
+            <option value="all">{{ t('allProviders') }}</option>
             <option v-for="p in allProviders" :key="p" :value="p">{{ p }}</option>
           </select>
           <select class="input" v-model="tagFilter" v-if="allTags.length">
-            <option value="all">全部标签</option>
+            <option value="all">{{ t('allTags') }}</option>
             <option v-for="tag in allTags" :key="tag" :value="tag">{{ tag }}</option>
           </select>
-          <button v-if="canWrite" class="btn" @click="bulkDialog.showModal()">批量添加</button>
-          <button v-if="canWrite" class="btn primary" @click="openForm(null)">＋ 添加服务器</button>
+          <button v-if="canWrite" class="btn" @click="bulkDialog.showModal()">{{ t('bulkAdd') }}</button>
+          <button v-if="canWrite" class="btn primary" @click="openForm(null)">{{ t('addServer') }}</button>
         </div>
-        <div v-if="!filtered.length" class="empty">没有符合条件的服务器</div>
+        <div v-if="!filtered.length" class="empty">{{ t('empty') }}</div>
         <div v-else-if="theme === 'bento'" class="bento-grid">
           <article v-for="s in paged" :key="s.id" class="bento-card clickable" @click="openDetail(s)">
             <header><div><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></div>
@@ -673,14 +775,14 @@ const app = createApp({
             <div class="bento-region">{{ regionLabel(s.region) }}</div>
             <div class="donuts">
               <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? s.metrics.cpu_percent : 0, '#a78bfa')}"><span>{{ s.status === 'online' ? Math.round(s.metrics.cpu_percent) + '%' : '—' }}</span></div><label>CPU</label></div>
-              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) : 0, '#38bdf8')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb)) + '%' : '—' }}</span></div><label>内存</label></div>
-              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0, '#34d399')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb)) + '%' : '—' }}</span></div><label>磁盘</label></div>
+              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) : 0, '#38bdf8')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb)) + '%' : '—' }}</span></div><label>{{ t('memory') }}</label></div>
+              <div class="donut-wrap"><div class="donut" :style="{background: donut(s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0, '#34d399')}"><span>{{ s.status === 'online' ? Math.round(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb)) + '%' : '—' }}</span></div><label>{{ t('disk') }}</label></div>
             </div>
             <footer><span class="sub">{{ s.cpu_cores }} vCPU · {{ s.metrics.memory_total_gb.toFixed(1) }} GB · {{ s.metrics.disk_total_gb.toFixed(1) }} GB</span>
               <span class="sub expiry" v-if="s.expires_at">⏰ {{ expiryLabel(s) }}</span></footer>
             <div class="row-actions" v-if="canWrite" @click.stop>
-              <button class="btn small" @click="openForm(s)">编辑</button>
-              <button class="btn small danger" @click="removeServer(s)">删除</button>
+              <button class="btn small" @click="openForm(s)">{{ t('edit') }}</button>
+              <button class="btn small danger" @click="removeServer(s)">{{ t('del') }}</button>
             </div>
           </article>
         </div>
@@ -715,23 +817,23 @@ const app = createApp({
             <div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div>
             <div class="tile-metrics">
               <div><label>CPU</label><b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '—' }}</b></div>
-              <div><label>内存</label><b>{{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '—' }}</b></div>
-              <div><label>磁盘</label><b>{{ s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+              <div><label>{{ t('memory') }}</label><b>{{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+              <div><label>{{ t('disk') }}</label><b>{{ s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(0) + '%' : '—' }}</b></div>
             </div>
             <div class="meter"><span :style="{width: (s.status === 'online' ? s.metrics.cpu_percent : 0) + '%'}"></span></div>
             <footer class="sub">{{ s.cpu_cores }} vCPU · {{ s.metrics.memory_total_gb.toFixed(1) }} GB<span v-if="s.expires_at"> · ⏰ {{ expiryLabel(s) }}</span></footer>
           </article>
         </div>
         <table v-else>
-          <thead><tr><th>服务器</th><th>状态</th><th class="hide-mobile">配置</th>
-            <th>CPU</th><th class="hide-mobile">内存</th><th class="hide-mobile">磁盘</th>
-            <th class="hide-mobile">区域</th><th v-if="canWrite"></th></tr></thead>
+          <thead><tr><th>{{ t('server') }}</th><th>{{ t('status') }}</th><th class="hide-mobile">{{ t('config') }}</th>
+            <th>CPU</th><th class="hide-mobile">{{ t('memory') }}</th><th class="hide-mobile">{{ t('disk') }}</th>
+            <th class="hide-mobile">{{ t('region') }}</th><th v-if="canWrite"></th></tr></thead>
           <tbody>
             <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)">
               <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div>
                 <div class="sub expiry" v-if="s.expires_at">⏰ {{ expiryLabel(s) }}{{ s.price ? ' · ' + s.price : '' }}</div></td>
               <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span>
-                <div class="sub" v-if="s.status === 'offline'">数据截至 {{ fmtDate(s.metrics.collected_at) }}</div></td>
+                <div class="sub" v-if="s.status === 'offline'">{{ t('dataAsOf') }} {{ fmtDate(s.metrics.collected_at) }}</div></td>
               <td class="hide-mobile">
                 <template v-if="s.cpu_cores > 0"><b>{{ s.cpu_cores }} vCPU</b>
                   <div class="sub">{{ s.cpu_model || 'CPU 型号未知' }}</div>
@@ -755,26 +857,26 @@ const app = createApp({
                 <div class="sub" v-if="s.region">{{ regionSub(s.region) }}</div></td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
-                  <button class="btn small" @click="openForm(s)">编辑</button>
-                  <button class="btn small danger" @click="removeServer(s)">删除</button>
+                  <button class="btn small" @click="openForm(s)">{{ t('edit') }}</button>
+                  <button class="btn small danger" @click="removeServer(s)">{{ t('del') }}</button>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
         <div v-if="pageCount > 1" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 20px">
-          <span class="sub">共 {{ filtered.length }} 台 · 第 {{ page }} / {{ pageCount }} 页</span>
-          <button class="btn small" :disabled="page <= 1" @click="page--">上一页</button>
-          <button class="btn small" :disabled="page >= pageCount" @click="page++">下一页</button>
+          <span class="sub">{{ t('pageInfo', { n: filtered.length, p: page, c: pageCount }) }}</span>
+          <button class="btn small" :disabled="page <= 1" @click="page--">{{ t('prev') }}</button>
+          <button class="btn small" :disabled="page >= pageCount" @click="page++">{{ t('next') }}</button>
         </div>
       </section>
-      <div class="footer-note"><span>实时同步自 Agent · 每 30 秒自动刷新</span><span>更新于 {{ updatedAt }}</span></div>
+      <div class="footer-note"><span>{{ t('footer') }}</span><span>{{ t('updated') }} {{ updatedAt }}</span></div>
     </template>
 
     <!-- detail -->
     <template v-else-if="view === 'detail' && detail">
       <div class="page-head">
-        <button class="btn" @click="backToDashboard">← 返回总览</button>
+        <button class="btn" @click="backToDashboard">{{ t('back') }}</button>
         <div><h1>{{ detail.name }}</h1>
           <p>{{ detail.host }} · {{ regionLabel(detail.region) }} ·
             <span class="status" :class="detail.status"><i></i>{{ STATUS_LABEL[detail.status] }}</span></p></div>
@@ -784,55 +886,55 @@ const app = createApp({
         </div>
       </div>
       <section class="detail-grid">
-        <div class="chart-card"><h3>CPU 使用率</h3><div class="big">{{ detail.metrics.cpu_percent.toFixed(1) }}%</div>
+        <div class="chart-card"><h3>{{ t('cpuUsage') }}</h3><div class="big">{{ detail.metrics.cpu_percent.toFixed(1) }}%</div>
           <div class="sub">{{ detail.cpu_model || '等待 Agent 上报' }} · {{ detail.cpu_cores || '—' }} 核</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'cpu', [['cpu_percent','CPU','%']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-violet" :points="chartArea('cpu_percent', 100)"/>
-            <polyline class="chart-line line-violet" :points="chartPoints('cpu_percent', 100)"/></svg>
+            <polyline class="chart-line line-violet" :points="chartPoints('cpu_percent', 100)"/></svg><template v-if="chartHover && chartHover.id === 'cpu'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('cpu_percent', '%') }}</div></div>
-        <div class="chart-card"><h3>内存</h3>
+        <div class="chart-card"><h3>{{ t('memory') }}</h3>
           <div class="big">{{ pct(detail.metrics.memory_used_gb, detail.metrics.memory_total_gb).toFixed(1) }}%</div>
           <div class="sub">{{ detail.metrics.memory_used_gb.toFixed(1) }} / {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'memory', [['memory_percent','MEM','%']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-blue" :points="chartArea('memory_percent', 100)"/>
-            <polyline class="chart-line line-blue" :points="chartPoints('memory_percent', 100)"/></svg>
+            <polyline class="chart-line line-blue" :points="chartPoints('memory_percent', 100)"/></svg><template v-if="chartHover && chartHover.id === 'memory'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('memory_percent', '%') }}</div></div>
-        <div class="chart-card"><h3>磁盘</h3>
+        <div class="chart-card"><h3>{{ t('disk') }}</h3>
           <div class="big">{{ pct(detail.metrics.disk_used_gb, detail.metrics.disk_total_gb).toFixed(1) }}%</div>
           <div class="sub">{{ detail.metrics.disk_used_gb.toFixed(1) }} / {{ detail.metrics.disk_total_gb.toFixed(1) }} GB</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'disk', [['disk_percent','DISK','%']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-amber" :points="chartArea('disk_percent', 100)"/>
-            <polyline class="chart-line line-amber" :points="chartPoints('disk_percent', 100)"/></svg>
+            <polyline class="chart-line line-amber" :points="chartPoints('disk_percent', 100)"/></svg><template v-if="chartHover && chartHover.id === 'disk'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('disk_percent', '%') }}</div></div>
-        <div class="chart-card"><h3>网络速率</h3>
+        <div class="chart-card"><h3>{{ t('network') }}</h3>
           <div class="big">↑ {{ detail.metrics.network_upload_mb_s.toFixed(2) }} <small>MB/s</small></div>
           <div class="sub">↓ {{ detail.metrics.network_download_mb_s.toFixed(2) }} MB/s</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'network', [['network_download_mb_s','↓',' MB/s'],['network_upload_mb_s','↑',' MB/s']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-blue" :points="chartArea('network_download_mb_s')"/>
             <polyline class="chart-line line-green" :points="chartPoints('network_upload_mb_s')"/>
-            <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg>
+            <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg><template v-if="chartHover && chartHover.id === 'network'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">↓ {{ chartStats('network_download_mb_s', ' MB/s') }}</div></div>
-        <div class="chart-card"><h3>系统负载（1 分钟）</h3>
+        <div class="chart-card"><h3>{{ t('load1') }}</h3>
           <div class="big">{{ info('load1') }}</div>
           <div class="sub">{{ detail.cpu_cores || '—' }} 核 · 负载低于核数即健康</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'load', [['load1','Load','']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-green" :points="chartArea('load1')"/>
-            <polyline class="chart-line line-green" :points="chartPoints('load1')"/></svg>
+            <polyline class="chart-line line-green" :points="chartPoints('load1')"/></svg><template v-if="chartHover && chartHover.id === 'load'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('load1', '') }}</div></div>
-        <div class="chart-card"><h3>内存用量</h3>
+        <div class="chart-card"><h3>{{ t('memoryUsed') }}</h3>
           <div class="big">{{ detail.metrics.memory_used_gb.toFixed(2) }} <small>GB</small></div>
           <div class="sub">总量 {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+          <div class="chart-wrap" @mousemove="chartHoverMove($event, 'memused', [['memory_used_gb','MEM',' GB']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-blue" :points="chartArea('memory_used_gb')"/>
-            <polyline class="chart-line line-blue" :points="chartPoints('memory_used_gb')"/></svg>
+            <polyline class="chart-line line-blue" :points="chartPoints('memory_used_gb')"/></svg><template v-if="chartHover && chartHover.id === 'memused'"><div class="chart-crosshair" :style="{left: chartHover.xPct + '%'}"></div><div class="chart-tooltip" :style="{left: chartHover.xPct + '%'}"><div class="chart-tooltip-time">{{ chartHover.time }}</div><div v-for="l in chartHover.lines" :key="l.label">{{ l.label }} <b>{{ l.value }}</b></div></div></template></div>
           <div class="sub chart-stats">{{ chartStats('memory_used_gb', ' GB') }}</div></div>
-        <div class="chart-card" style="grid-column: span 2"><h3>每月流量</h3>
+        <div class="chart-card" style="grid-column: span 2"><h3>{{ t('monthlyTraffic') }}</h3>
           <div class="big" v-if="monthly.length">↓ {{ monthly[monthly.length-1].download_gb }} <small>GB 本月</small></div>
           <div class="big" v-else>—</div>
           <div class="sub">蓝=下载 · 绿=上传（按天累计计数，从今天开始记录）</div>
@@ -855,12 +957,12 @@ const app = createApp({
         <div class="mini-card"><span>Agent 版本</span><b>{{ detail.agent_info && detail.agent_info.hostname ? '已上报' : '旧版 Agent' }}</b><small>{{ info('hostname', '升级 Agent 后显示更多信息') }}</small></div>
       </section>
       <section class="panel">
-        <div class="panel-head"><h2>实例信息</h2>
+        <div class="panel-head"><h2>{{ t('instanceInfo') }}</h2>
           <span class="sub" v-if="trend.source === 'simulated'">趋势为演示模拟数据</span>
           <span class="sub" v-else-if="trend.source === 'empty'">该时间范围暂无 Agent 采样记录</span>
-          <button v-if="canWrite" class="btn small" @click="openForm(detail)">编辑</button>
-          <button v-if="canWrite" class="btn small" @click="rotateToken(detail)">重置 Token</button>
-          <button v-if="canWrite" class="btn small danger" @click="removeServer(detail)">删除</button>
+          <button v-if="canWrite" class="btn small" @click="openForm(detail)">{{ t('edit') }}</button>
+          <button v-if="canWrite" class="btn small" @click="rotateToken(detail)">{{ t('resetToken') }}</button>
+          <button v-if="canWrite" class="btn small danger" @click="removeServer(detail)">{{ t('del') }}</button>
         </div>
         <div class="info-list">
           <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
@@ -887,22 +989,22 @@ const app = createApp({
 
     <!-- admin users -->
     <template v-else-if="view === 'users'">
-      <div class="page-head"><div><h1>用户管理</h1>
-        <p>新注册用户默认查看权限，管理员可在此分配角色。</p></div></div>
-      <section class="panel"><div class="panel-head"><h2>为他人创建查看账号</h2></div>
+      <div class="page-head"><div><h1>{{ t('usersTitle') }}</h1>
+        <p>{{ t('usersSub') }}</p></div></div>
+      <section class="panel"><div class="panel-head"><h2>{{ t('createViewerTitle') }}</h2></div>
         <form @submit.prevent="createViewer" style="display:flex;gap:12px;flex-wrap:wrap;padding:18px 20px;align-items:end">
           <label class="field" style="flex:1;min-width:160px">用户名
             <input class="input" v-model="newUser.username" required placeholder="3-64 位字母、数字、_ . -"></label>
           <label class="field" style="flex:1;min-width:160px">初始密码
             <input class="input" type="text" v-model="newUser.password" required minlength="8" placeholder="至少 8 位，创建后告诉对方"></label>
-          <button class="btn primary">创建查看账号</button>
+          <button class="btn primary">{{ t('createViewer') }}</button>
           <div v-if="newUserError" class="form-error" style="flex-basis:100%">{{ newUserError }}</div>
           <p class="sub" style="flex-basis:100%;margin:0">该账号只能查看，不能修改或删除任何服务器。</p>
         </form>
       </section>
       <section class="panel">
         <table>
-          <thead><tr><th>用户</th><th>角色</th><th>注册时间</th><th>分配权限</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ t('user') }}</th><th>{{ t('role') }}</th><th>{{ t('registeredAt') }}</th><th>{{ t('assignRole') }}</th><th>{{ t('actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id">
               <td><b>{{ u.username }}</b><span class="sub" v-if="user && u.id === user.id">（你）</span></td>
@@ -918,18 +1020,18 @@ const app = createApp({
                 </select>
               </td>
               <td>
-                <button class="btn small" @click="resetUserPassword(u)">重置密码</button>
-                <button v-if="user && u.id !== user.id" class="btn danger small" @click="removeUser(u)">删除</button>
+                <button class="btn small" @click="resetUserPassword(u)">{{ t('resetPassword') }}</button>
+                <button v-if="user && u.id !== user.id" class="btn danger small" @click="removeUser(u)">{{ t('del') }}</button>
               </td>
             </tr>
           </tbody>
         </table>
       </section>
       <section class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>操作审计日志</h2></div>
-        <div v-if="!auditEntries.length" class="empty">暂无记录</div>
+        <div class="panel-head"><h2>{{ t('auditLog') }}</h2><button class="btn small" @click="exportBackup">导出备份</button></div>
+        <div v-if="!auditEntries.length" class="empty">{{ t('noRecords') }}</div>
         <table v-else>
-          <thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>对象</th></tr></thead>
+          <thead><tr><th>{{ t('time') }}</th><th>{{ t('actor') }}</th><th>{{ t('action') }}</th><th>{{ t('target') }}</th></tr></thead>
           <tbody>
             <tr v-for="(entry, i) in auditEntries.slice(0, 50)" :key="i">
               <td class="sub">{{ fmtDate(entry.at) }}</td>

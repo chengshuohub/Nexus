@@ -62,6 +62,7 @@ window.VpsApi = (() => {
     getToken,
     setToken,
     authStatus: () => get("/api/auth/status"),
+    backup: () => get("/api/admin/backup"),
     setupTest: (body) => send("/api/setup/test", "POST", body),
     setupDeploy: (body) => send("/api/setup/deploy", "POST", body),
     me: () => get("/api/auth/me"),
