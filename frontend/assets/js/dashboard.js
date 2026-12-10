@@ -170,7 +170,16 @@ const app = createApp({
     const authForm = reactive({ username: "", password: "", totp: "" });
     const needsTotp = ref(false);
     const totpEnabled = ref(false);
-    const totpSetup = ref(null); // {secret, otpauth_uri}
+    const totpSetup = ref(null);
+    const totpQrSvg = computed(() => {
+      if (!totpSetup.value || typeof qrcode !== "function") return "";
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(totpSetup.value.otpauth_uri);
+        qr.make();
+        return qr.createSvgTag({ cellSize: 5, margin: 12, scalable: true });
+      } catch (_) { return ""; }
+    }); // {secret, otpauth_uri}
     const totpCode = ref("");
     const apiTokens = ref([]);
     const apiTokenName = ref("");
@@ -994,7 +1003,7 @@ const app = createApp({
       THEMES, setTheme, effectiveTheme, renderMarkdown, dragId, dragOverId, onDragStart, onDragOver, onDrop, onDragEnd, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
-      startTotpBind, confirmTotpBind, unbindTotp, createApiToken, revokeApiToken, exportHistoryCsv,
+      startTotpBind, confirmTotpBind, unbindTotp, totpQrSvg, createApiToken, revokeApiToken, exportHistoryCsv,
       monitors, pingChecks, monitorForm, pingForm,
       addMonitor, removeMonitor, addPingCheck, removePingCheck, copyPingUrl
     };
@@ -1462,6 +1471,7 @@ const app = createApp({
           <button v-if="totpEnabled" class="btn danger" @click="unbindTotp">{{ t('totpUnbind') }}</button>
           <template v-if="totpSetup">
             <p class="sub" style="flex-basis:100%;margin:0">{{ t('totpSecretHint') }}</p>
+            <div v-if="totpQrSvg" v-html="totpQrSvg" style="width:190px;height:190px;background:#fff;border-radius:12px;padding:6px"></div>
             <code style="flex-basis:100%;word-break:break-all">{{ totpSetup.secret }}</code>
             <code style="flex-basis:100%;word-break:break-all" class="sub">{{ totpSetup.otpauth_uri }}</code>
             <input class="input" style="width:160px" v-model="totpCode" inputmode="numeric"
