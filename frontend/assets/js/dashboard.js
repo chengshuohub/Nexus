@@ -29,7 +29,7 @@ const I18N = {
     theme_system:"跟随系统", theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
     demoHint:"演示模式：账号 demo / 密码 demo1234（只读）", updateAvailable:"有新版本 {v}", toastMonitorAdded:"探活已添加", toastMonitorDeleted:"探活已删除", toastPingAdded:"心跳监测已添加", toastPingDeleted:"心跳监测已删除", toastPingCopied:"Ping 地址已复制", monitors:"服务探活", monitorEmpty:"暂无探活目标，添加一个网站或端口开始监控", monitorName:"名称", type:"类型", monitorTarget:"目标", monitorInterval:"间隔（分钟）", addMonitor:"添加探活", monitorUp:"正常", monitorDown:"故障", latency:"延迟", lastChecked:"最后检查", pingChecks:"心跳监测", pingCheckSub:"定时任务超时未上报时告警", pingEmpty:"暂无心跳监测", pingPeriod:"周期（分钟）", addPingCheck:"添加监测", copyPingUrl:"复制 Ping 地址", lastPing:"最后上报", neverPinged:"从未上报", pingOk:"正常", pingOverdue:"已超时", pingWaiting:"等待首次上报", monitorHelp:"面板每隔间隔时间主动访问一次目标：HTTP 填网址（如 https://example.com/health），TCP 填 IP:端口（如 1.2.3.4:22）。故障和恢复都会告警，可用率按最近 100 次检查计算。", pingHelp:"给定时任务用：创建后复制 Ping 地址，在脚本或 cron 任务末尾 curl 一下报平安（如 curl -fsS <Ping 地址>）；超过周期没报到就告警。", summaryMonitors:"探活正常 {ok}/{total}", summaryPings:"心跳正常 {ok}/{total}", uptime:"可用率", heroSub:"个人服务器监控面板", hero1:"全部服务器状态一屏总览", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
-    loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", saveChanges:"保存修改",
+    loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", confirmBtn:"确定", modalPasswordTitle:"验证密码", modalDangerTitle:"请确认", saveChanges:"保存修改",
     deployTitle:"首次部署", deploySub:"选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。",
     deploySqlite:"SQLite 临时数据库", deploySqliteSub:"单文件存储，无需安装数据库，立即开始",
     deployMysql:"MySQL 数据库", deployMysqlSub:"连接你已有的 MySQL 服务，数据更可靠",
@@ -103,7 +103,7 @@ const I18N = {
     theme_system:"Follow system", theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
     demoHint:"Demo mode: user demo / password demo1234 (read-only)", updateAvailable:"Update {v} available", toastMonitorAdded:"Monitor added", toastMonitorDeleted:"Monitor deleted", toastPingAdded:"Check added", toastPingDeleted:"Check deleted", toastPingCopied:"Ping URL copied", monitors:"Service Monitors", monitorEmpty:"No monitors yet. Add a website or port to start.", monitorName:"Name", type:"Type", monitorTarget:"Target", monitorInterval:"Interval (min)", addMonitor:"Add Monitor", monitorUp:"Up", monitorDown:"Down", latency:"Latency", lastChecked:"Last checked", pingChecks:"Heartbeat Checks", pingCheckSub:"Alert when a scheduled job stops reporting", pingEmpty:"No heartbeat checks yet", pingPeriod:"Period (min)", addPingCheck:"Add Check", copyPingUrl:"Copy Ping URL", lastPing:"Last ping", neverPinged:"Never pinged", pingOk:"OK", pingOverdue:"Overdue", pingWaiting:"Waiting for first ping", monitorHelp:"The panel probes each target every interval: use a URL for HTTP (e.g. https://example.com/health) or IP:port for TCP (e.g. 1.2.3.4:22). Failures and recoveries both alert; uptime is based on the last 100 checks.", pingHelp:"For scheduled jobs: create a check, copy its Ping URL, and curl it at the end of your script or cron job (e.g. curl -fsS <Ping URL>) to report in. No report within the period triggers an alert.", summaryMonitors:"Monitors up {ok}/{total}", summaryPings:"Heartbeats OK {ok}/{total}", uptime:"Uptime", heroSub:"Personal server monitoring panel", hero1:"All your servers at a glance", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
-    loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", saveChanges:"Save changes",
+    loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", confirmBtn:"Confirm", modalPasswordTitle:"Verify password", modalDangerTitle:"Please confirm", saveChanges:"Save changes",
     deployTitle:"First-time setup", deploySub:"Choose how panel data is stored. SQLite works out of the box for trials and small personal use; MySQL suits long-term production.",
     deploySqlite:"SQLite (temporary)", deploySqliteSub:"Single-file storage, no database to install, start instantly",
     deployMysql:"MySQL database", deployMysqlSub:"Connect to your existing MySQL service for more reliable data",
@@ -546,8 +546,33 @@ const app = createApp({
         showToast(t("totpBound"));
       } catch (error) { showToast(error.message === "totp" ? t("totpNeeded") : error.message); }
     }
+
+    const modal = reactive({ open: false, title: "", message: "", input: null, value: "", confirmText: "", danger: false });
+    let modalResolve = null;
+    function openModal(options) {
+      modal.title = options.title || "";
+      modal.message = options.message || "";
+      modal.input = options.input || null;
+      modal.value = "";
+      modal.confirmText = options.confirmText || t("confirmBtn");
+      modal.danger = !!options.danger;
+      modal.open = true;
+      return new Promise((resolve) => { modalResolve = resolve; });
+    }
+    function closeModal(result) {
+      modal.open = false;
+      const resolve = modalResolve; modalResolve = null;
+      if (resolve) resolve(result);
+    }
+    function submitModal() { closeModal(modal.input ? modal.value : true); }
+    function askPassword(message) {
+      return openModal({ title: t("modalPasswordTitle"), message, input: "password" });
+    }
+    function askConfirm(message, confirmText) {
+      return openModal({ title: t("modalDangerTitle"), message, confirmText, danger: true });
+    }
     async function unbindTotp() {
-      const password = prompt(t("promptCurrentPassword"));
+      const password = await askPassword(t("promptCurrentPassword"));
       if (!password) return;
       try {
         await VpsApi.totpDisable(password);
@@ -566,7 +591,7 @@ const app = createApp({
       } catch (error) { showToast(error.message); }
     }
     async function revokeApiToken(token) {
-      if (!confirm(t("apiTokenRevoke") + " " + token.name + "?")) return;
+      if (!(await askConfirm(t("apiTokenRevoke") + " " + token.name + "?", t("apiTokenRevoke")))) return;
       try { await VpsApi.revokeApiToken(token.id); showToast(t("apiTokenRevoked")); await loadUsers(); }
       catch (error) { showToast(error.message); }
     }
@@ -838,9 +863,9 @@ const app = createApp({
       } catch (error) { newUserError.value = error.message; }
     }
     async function changeMyPassword() {
-      const current = prompt(t("promptCurrentPassword"));
+      const current = await askPassword(t("promptCurrentPassword"));
       if (!current) return;
-      const next = prompt(t("promptNewPassword"));
+      const next = await askPassword(t("promptNewPassword"));
       if (!next) return;
       try {
         await VpsApi.changePassword(current, next);
@@ -848,7 +873,7 @@ const app = createApp({
       } catch (error) { showToast(error.message); }
     }
     async function resetUserPassword(target) {
-      const next = prompt(t("promptResetPassword", { name: target.username }));
+      const next = await askPassword(t("promptResetPassword", { name: target.username }));
       if (!next) return;
       try {
         await VpsApi.adminResetPassword(target.id, next);
@@ -856,7 +881,7 @@ const app = createApp({
       } catch (error) { showToast(error.message); }
     }
     async function removeUser(target) {
-      if (!confirm(t("confirmDeleteUser", { name: target.username }))) return;
+      if (!(await askConfirm(t("confirmDeleteUser", { name: target.username }), t("del")))) return;
       try {
         await VpsApi.adminDeleteUser(target.id);
         showToast(t("toastUserDeleted", { name: target.username }));
@@ -971,7 +996,7 @@ const app = createApp({
       await refresh();
     }
     async function removeServer(server) {
-      if (!window.confirm(t("confirmDeleteServer", { name: server.name, host: server.host }))) return;
+      if (!(await askConfirm(t("confirmDeleteServer", { name: server.name, host: server.host }), t("del")))) return;
       try {
         await VpsApi.deleteServer(server.id);
         showToast(t("toastServerDeleted"));
@@ -1017,7 +1042,7 @@ const app = createApp({
     return {
       loading, authRequired, needsSetup, needsDeploy, demoMode, versionInfo, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
-      detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
+      detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, modal, closeModal, submitModal, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount, groupMode, setGroupMode, grouped, upgradeAgent,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
       THEMES, setTheme, effectiveTheme, renderMarkdown, dragId, dragOverId, onDragStart, onDragOver, onDrop, onDragEnd, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers, openMonitors,
@@ -1618,6 +1643,21 @@ const app = createApp({
     </form>
   </div></dialog>
 
+
+  <div v-if="modal.open" class="modal-overlay" @click.self="closeModal(null)">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <h2>{{ modal.title }}</h2>
+      <p v-if="modal.message" class="sub" style="margin-bottom:14px">{{ modal.message }}</p>
+      <form @submit.prevent="submitModal">
+        <input v-if="modal.input" class="input" :type="modal.input" v-model="modal.value"
+               autocomplete="current-password" autofocus>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="closeModal(null)">{{ t('cancel') }}</button>
+          <button class="btn" :class="modal.danger ? 'danger' : 'primary'">{{ modal.confirmText }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <div class="toast" :class="{show: toast}">{{ toast }}</div>
   `
 });
