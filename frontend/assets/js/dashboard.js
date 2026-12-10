@@ -320,13 +320,30 @@ const app = createApp({
         if (view.value === "detail") backToDashboard(); else await refresh();
       } catch (error) { showToast(error.message); }
     }
-    async function rotateToken(server) {
-      if (!window.confirm("重置“" + server.name + "”的 Agent Token？旧 Token 会立即失效。")) return;
+    const rotateDialog = ref(null);
+    const rotateTarget = ref(null);
+    const rotatePassword = ref("");
+    const rotateError = ref("");
+    const rotateBusy = ref(false);
+    function rotateToken(server) {
+      // Only opens the confirmation dialog; nothing is reset yet.
+      rotateTarget.value = server;
+      rotatePassword.value = "";
+      rotateError.value = "";
+      rotateDialog.value.showModal();
+    }
+    async function confirmRotate() {
+      rotateError.value = "";
+      rotateBusy.value = true;
       try {
-        const result = await VpsApi.rotateAgentToken(server.id);
-        deployCommand.value = installCommand(server.id, result.token);
+        const result = await VpsApi.rotateAgentToken(
+          rotateTarget.value.id, rotatePassword.value);
+        rotateDialog.value.close();
+        rotatePassword.value = "";
+        deployCommand.value = installCommand(rotateTarget.value.id, result.token);
         tokenDialog.value.showModal();
-      } catch (error) { showToast(error.message); }
+      } catch (error) { rotateError.value = error.message; }
+      rotateBusy.value = false;
     }
 
     let timer = null;
@@ -341,11 +358,11 @@ const app = createApp({
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, updatedAt, toast,
-      detail, trend, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, formDialog, tokenDialog, editing, form,
+      detail, trend, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, openForm, submitForm, removeServer, rotateToken, refresh
+      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `
@@ -444,7 +461,6 @@ const app = createApp({
               <td class="hide-mobile">{{ s.region || '等待探测' }}</td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
-                  <button class="btn small" @click="rotateToken(s)">Token</button>
                   <button class="btn small" @click="openForm(s)">编辑</button>
                   <button class="btn small danger" @click="removeServer(s)">删除</button>
                 </div>
@@ -597,6 +613,24 @@ const app = createApp({
       <button class="btn" @click="bulkDialog.close()">取消</button>
       <button class="btn primary" :disabled="bulkBusy" @click="submitBulk">{{ bulkBusy ? '添加中…' : '批量添加' }}</button>
     </div>
+  </div></dialog>
+
+  <dialog ref="rotateDialog"><div class="dialog-body">
+    <h2>重置 Agent Token</h2>
+    <p class="sub" style="margin-bottom:12px">
+      重置后「{{ rotateTarget ? rotateTarget.name : '' }}」当前 Token 立即失效，
+      必须把新部署命令执行到该服务器才能恢复上报。确认无误后输入你的账号密码：
+    </p>
+    <form @submit.prevent="confirmRotate">
+      <label class="field">当前账号密码
+        <input class="input" type="password" v-model="rotatePassword" required
+               autocomplete="current-password" placeholder="输入密码确认重置"></label>
+      <div v-if="rotateError" class="form-error">{{ rotateError }}</div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" @click="rotateDialog.close()">取消</button>
+        <button class="btn danger" :disabled="rotateBusy">{{ rotateBusy ? '重置中…' : '确认重置' }}</button>
+      </div>
+    </form>
   </div></dialog>
 
   <div class="toast" :class="{show: toast}">{{ toast }}</div>

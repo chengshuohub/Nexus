@@ -117,11 +117,28 @@ def test_security_headers_present() -> None:
 
 def test_agent_token_rotation_and_revocation() -> None:
     client = TestClient(app)
-    created = create_server(client)
+    # First registration creates the admin; rotation requires its password.
+    client.post("/api/auth/register",
+                json={"username": "owner", "password": "owner-pass-123"})
+    token = login(client, "owner", "owner-pass-123").json()["access_token"]
+    headers = {"Authorization": "Bearer " + token}
+    created = client.post(
+        "/api/servers", headers=headers,
+        json={"name": "srv", "host": "203.0.113.20"},
+    ).json()
     old_token = created["agent_token"]
     assert heartbeat(client, created["id"], old_token).status_code == 200
 
-    rotated = client.post("/api/servers/{}/agent-token".format(created["id"]))
+    # Wrong password: nothing is reset.
+    assert client.post(
+        "/api/servers/{}/agent-token".format(created["id"]),
+        headers=headers, json={"password": "wrong-password"},
+    ).status_code == 401
+    assert heartbeat(client, created["id"], old_token).status_code == 200
+    rotated = client.post(
+        "/api/servers/{}/agent-token".format(created["id"]),
+        headers=headers, json={"password": "owner-pass-123"},
+    )
     assert rotated.status_code == 200
     new_token = rotated.json()["token"]
     assert new_token != old_token
@@ -129,10 +146,13 @@ def test_agent_token_rotation_and_revocation() -> None:
     assert heartbeat(client, created["id"], new_token).status_code == 200
 
     assert client.delete(
-        "/api/servers/{}/agent-token".format(created["id"])
+        "/api/servers/{}/agent-token".format(created["id"]), headers=headers
     ).status_code == 200
     assert heartbeat(client, created["id"], new_token).status_code == 401
-    assert client.post("/api/servers/missing/agent-token").status_code == 404
+    assert client.post(
+        "/api/servers/missing/agent-token", headers=headers,
+        json={"password": "owner-pass-123"},
+    ).status_code == 404
 
 
 def test_server_goes_offline_when_agent_stops_reporting(isolated_database) -> None:

@@ -29,6 +29,7 @@ from backend.app.schemas import (
     HistoryResponse,
     Metrics,
     RegisterRequest,
+    AgentTokenRotateRequest,
     PasswordChange,
     PasswordReset,
     RoleUpdate,
@@ -125,6 +126,7 @@ async def security_and_auth(request: Request, call_next):
     if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_API_PATHS:
         if _auth_enforced():
             user = _current_user(request)
+            request.state.user = user
             if user is None:
                 response = JSONResponse(status_code=401, content={"detail": "Login required"})
             elif request.url.path.startswith("/api/admin/") and user["role"] != "admin":
@@ -385,8 +387,19 @@ def delete_server(server_id: str) -> dict:
 
 
 @app.post("/api/servers/{server_id}/agent-token", response_model=AgentTokenResponse)
-def rotate_agent_token(server_id: str) -> AgentTokenResponse:
-    """Issue a new Agent token; the previous one stops working immediately."""
+def rotate_agent_token(
+    server_id: str, payload: AgentTokenRotateRequest, request: Request
+) -> AgentTokenResponse:
+    """Issue a new Agent token; the previous one stops working immediately.
+
+    Requires re-entering the current account password so a stray click or a
+    borrowed session cannot silently break a running Agent.
+    """
+    current = getattr(request.state, "user", None)
+    if current is not None and provider.authenticate_user(
+        current["username"], payload.password
+    ) is None:
+        raise HTTPException(status_code=401, detail="Incorrect password")
     if not hasattr(provider, "issue_agent_token"):
         raise HTTPException(status_code=503, detail="Agent token service unavailable")
     token = provider.issue_agent_token(server_id)

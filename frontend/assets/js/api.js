@@ -14,7 +14,7 @@ window.VpsApi = (() => {
     const detail = String((payload && payload.detail) || "");
     if (status === 401) {
       return detail.includes("Incorrect")
-        ? "用户名或密码不正确，请重试"
+        ? "密码不正确，请重试"
         : "登录已过期，请重新登录";
     }
     if (status === 403) return detail.includes("Registration")
@@ -80,7 +80,7 @@ window.VpsApi = (() => {
     createServer: (body) => send("/api/servers", "POST", body),
     updateServer: (id, body) => send(`/api/servers/${encodeURIComponent(id)}`, "PUT", body),
     deleteServer: (id) => send(`/api/servers/${encodeURIComponent(id)}`, "DELETE"),
-    rotateAgentToken: (id) => send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST"),
+    rotateAgentToken: (id, password) => send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST", { password }),
     history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
     adminUsers: () => get("/api/admin/users"),
     adminCreateUser: (username, password) => send("/api/admin/users", "POST", { username, password }),
