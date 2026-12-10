@@ -96,6 +96,21 @@ const app = createApp({
       }).join(" ");
     }
 
+    function chartArea(key, maxValue) {
+      const pts = chartPoints(key, maxValue);
+      return pts ? "0,110 " + pts + " 300,110" : "";
+    }
+    function chartStats(key, unit) {
+      const values = (trend.value.points || []).map((p) => Number(p[key]) || 0);
+      if (!values.length) return "";
+      const avg = values.reduce((a, b) => a + b, 0) / values.length;
+      return "平均 " + avg.toFixed(1) + unit + " · 峰值 " + Math.max(...values).toFixed(1) + unit;
+    }
+    const info = (key, fallback) => {
+      const v = detail.value && detail.value.agent_info
+        ? detail.value.agent_info[key] : undefined;
+      return v === undefined || v === null || v === "" ? (fallback || "—") : v;
+    };
     async function loadDashboard() {
       const [sum, list] = await Promise.all([VpsApi.summary(), VpsApi.servers()]);
       summary.value = sum;
@@ -361,7 +376,7 @@ const app = createApp({
       view, summary, servers, search, statusFilter, updatedAt, toast,
       detail, trend, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
-      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
+      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
     };
@@ -371,7 +386,7 @@ const app = createApp({
 
   <div v-else-if="needsSetup || (authRequired && !user)" class="auth-wrap">
     <div class="auth-card">
-      <div class="brand"><span class="brand-mark">N</span>
+      <div class="brand"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <h1>{{ needsSetup ? '创建管理员账号' : '登录面板' }}</h1>
       <p>{{ needsSetup ? '数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。'
@@ -392,7 +407,7 @@ const app = createApp({
 
   <div v-else class="shell">
     <header class="topbar">
-      <div class="brand" @click="backToDashboard"><span class="brand-mark">N</span>
+      <div class="brand" @click="backToDashboard"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <button class="btn" @click="refresh">↻ 刷新</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">用户管理</button>
@@ -494,21 +509,44 @@ const app = createApp({
       <section class="detail-grid">
         <div class="chart-card"><h3>CPU 使用率</h3><div class="big">{{ detail.metrics.cpu_percent.toFixed(1) }}%</div>
           <div class="sub">{{ detail.cpu_model || '等待 Agent 上报' }} · {{ detail.cpu_cores || '—' }} 核</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-violet" :points="chartPoints('cpu_percent', 100)"/></svg></div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-violet" :points="chartArea('cpu_percent', 100)"/>
+            <polyline class="chart-line line-violet" :points="chartPoints('cpu_percent', 100)"/></svg>
+          <div class="sub chart-stats">{{ chartStats('cpu_percent', '%') }}</div></div>
         <div class="chart-card"><h3>内存</h3>
           <div class="big">{{ pct(detail.metrics.memory_used_gb, detail.metrics.memory_total_gb).toFixed(1) }}%</div>
           <div class="sub">{{ detail.metrics.memory_used_gb.toFixed(1) }} / {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-blue" :points="chartPoints('memory_percent', 100)"/></svg></div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-blue" :points="chartArea('memory_percent', 100)"/>
+            <polyline class="chart-line line-blue" :points="chartPoints('memory_percent', 100)"/></svg>
+          <div class="sub chart-stats">{{ chartStats('memory_percent', '%') }}</div></div>
         <div class="chart-card"><h3>磁盘</h3>
           <div class="big">{{ pct(detail.metrics.disk_used_gb, detail.metrics.disk_total_gb).toFixed(1) }}%</div>
           <div class="sub">{{ detail.metrics.disk_used_gb.toFixed(1) }} / {{ detail.metrics.disk_total_gb.toFixed(1) }} GB</div>
-          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-amber" :points="chartPoints('disk_percent', 100)"/></svg></div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-amber" :points="chartArea('disk_percent', 100)"/>
+            <polyline class="chart-line line-amber" :points="chartPoints('disk_percent', 100)"/></svg>
+          <div class="sub chart-stats">{{ chartStats('disk_percent', '%') }}</div></div>
         <div class="chart-card"><h3>网络速率</h3>
           <div class="big">↑ {{ detail.metrics.network_upload_mb_s.toFixed(2) }} <small>MB/s</small></div>
           <div class="sub">↓ {{ detail.metrics.network_download_mb_s.toFixed(2) }} MB/s</div>
           <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-blue" :points="chartArea('network_download_mb_s')"/>
             <polyline class="chart-line line-green" :points="chartPoints('network_upload_mb_s')"/>
-            <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg></div>
+            <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg>
+          <div class="sub chart-stats">↓ {{ chartStats('network_download_mb_s', ' MB/s') }}</div></div>
+      </section>
+      <section class="mini-grid">
+        <div class="mini-card"><span>系统负载</span><b>{{ info('load1') }} / {{ info('load5') }} / {{ info('load15') }}</b><small>1 / 5 / 15 分钟</small></div>
+        <div class="mini-card"><span>进程数</span><b>{{ info('processes') }}</b><small>正在运行</small></div>
+        <div class="mini-card"><span>Swap</span><b>{{ info('swap_used_gb', 0) }} / {{ info('swap_total_gb', 0) }} GB</b><small>交换空间</small></div>
+        <div class="mini-card"><span>累计流量</span><b>↓ {{ info('network_rx_gb', 0) }} GB</b><small>↑ {{ info('network_tx_gb', 0) }} GB（开机以来）</small></div>
+        <div class="mini-card"><span>可用内存</span><b>{{ info('memory_available_gb') }} GB</b><small>缓存 {{ info('memory_cached_gb') }} GB</small></div>
+        <div class="mini-card"><span>Agent 版本</span><b>{{ detail.agent_info && detail.agent_info.hostname ? '已上报' : '旧版 Agent' }}</b><small>{{ info('hostname', '升级 Agent 后显示更多信息') }}</small></div>
       </section>
       <section class="panel">
         <div class="panel-head"><h2>实例信息</h2>
@@ -528,6 +566,11 @@ const app = createApp({
           <div><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') || '—' }}</div></div>
           <div><div class="k">备注</div><div class="v">{{ detail.notes || '—' }}</div></div>
           <div><div class="k">创建时间</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
+          <div><div class="k">主机名</div><div class="v">{{ info('hostname') }}</div></div>
+          <div><div class="k">架构</div><div class="v">{{ info('arch') }}</div></div>
+          <div><div class="k">内核</div><div class="v">{{ info('kernel') }}</div></div>
+          <div><div class="k">网卡</div><div class="v">{{ (detail.agent_info && detail.agent_info.interfaces || []).join(', ') || '—' }}</div></div>
+          <div><div class="k">Python</div><div class="v">{{ info('python') }}</div></div>
           <div><div class="k">数据采集于</div><div class="v">{{ fmtDate(detail.metrics.collected_at) }}</div></div>
         </div>
       </section>

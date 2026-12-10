@@ -69,14 +69,28 @@ class PersistentVpsProvider(VpsProvider):
             return server.model_copy(update={"status": "offline"})
         return server
 
+    def _with_agent_info(self, server: Server) -> Server:
+        raw = self.store.get_metadata("agent-info:" + server.id)
+        if raw:
+            try:
+                return server.model_copy(update={"agent_info": json.loads(raw)})
+            except ValueError:
+                pass
+        return server
+
     def list_servers(self) -> List[Server]:
         self.initialize()
-        return [self._with_effective_status(server) for server in self.store.list_servers()]
+        return [
+            self._with_agent_info(self._with_effective_status(server))
+            for server in self.store.list_servers()
+        ]
 
     def get_server(self, server_id: str) -> Optional[Server]:
         self.initialize()
         server = self.store.get_server(server_id)
-        return self._with_effective_status(server) if server is not None else None
+        if server is None:
+            return None
+        return self._with_agent_info(self._with_effective_status(server))
 
     @staticmethod
     def _clean_input(data: ServerInput) -> dict:
@@ -283,6 +297,11 @@ class PersistentVpsProvider(VpsProvider):
             self.store.insert_history(StoredMonitoringSample(
                 server_id=payload.server_id, sampled_at=now, metrics=metrics, source="agent"
             ))
+            if payload.info:
+                self.store.set_metadata(
+                    "agent-info:" + payload.server_id,
+                    json.dumps(payload.info)[:8000],
+                )
             self.store.set_metadata(
                 "agent-status:" + payload.server_id,
                 json.dumps({"last_seen": now.isoformat(), "version": payload.agent_version}),

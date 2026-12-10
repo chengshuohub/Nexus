@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.request
 import logging
+import socket
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -228,6 +229,56 @@ def _memory_gb():
     return round(total - available, 4), round(total, 4)
 
 
+def _extra_info(received, sent):
+    info = {
+        "hostname": socket.gethostname(),
+        "arch": platform.machine(),
+        "kernel": platform.release(),
+        "python": platform.python_version(),
+        "network_rx_gb": round(received / 1073741824, 3),
+        "network_tx_gb": round(sent / 1073741824, 3),
+    }
+    try:
+        load1, load5, load15 = os.getloadavg()
+        info.update({"load1": round(load1, 2), "load5": round(load5, 2),
+                     "load15": round(load15, 2)})
+    except (OSError, AttributeError):
+        pass
+    try:
+        info["processes"] = sum(1 for name in os.listdir("/proc") if name.isdigit())
+    except OSError:
+        pass
+    try:
+        values = {}
+        with open("/proc/meminfo", encoding="utf-8") as handle:
+            for line in handle:
+                key, value = line.split(":", 1)
+                values[key] = int(value.strip().split()[0])
+        info["swap_total_gb"] = round(values.get("SwapTotal", 0) / 1048576, 3)
+        info["swap_used_gb"] = round(
+            (values.get("SwapTotal", 0) - values.get("SwapFree", 0)) / 1048576, 3)
+        info["memory_available_gb"] = round(values.get("MemAvailable", 0) / 1048576, 3)
+        info["memory_cached_gb"] = round(values.get("Cached", 0) / 1048576, 3)
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        with open("/proc/uptime", encoding="utf-8") as handle:
+            info["uptime_seconds"] = int(float(handle.read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        interfaces = []
+        with open("/proc/net/dev", encoding="utf-8") as handle:
+            for line in handle.readlines()[2:]:
+                name = line.split(":", 1)[0].strip()
+                if name and name != "lo":
+                    interfaces.append(name)
+        info["interfaces"] = interfaces[:12]
+    except OSError:
+        pass
+    return info
+
+
 def collect(previous_cpu=None, previous_network=None, elapsed=0):
     if sys.platform == "darwin":
         cpu, previous_cpu = _darwin_cpu_percent(previous_cpu)
@@ -256,7 +307,8 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
         "operating_system": "{} {}".format(platform.system(), platform.release()),
         "cpu_model": cpu_model,
         "cpu_cores": cpu_cores,
-        "agent_version": "0.2.0",
+        "agent_version": "0.3.0",
+        "info": _extra_info(received, sent),
         "uptime": _uptime(),
     }, previous_cpu, (received, sent)
 
@@ -264,7 +316,7 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
 def send(payload):
     url = os.environ["VPS_PANEL_URL"].rstrip("/") + "/api/agents/heartbeat"
     request = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "VPS-Agent/0.2"}
+        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "VPS-Agent/0.3"}
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for attempt in range(2):

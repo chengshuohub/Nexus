@@ -60,6 +60,7 @@ class Server(BaseModel):
     uptime: str
     tags: list[str]
     metrics: Metrics
+    agent_info: dict = {}
 
 
 class ServerCreateResponse(Server):
@@ -111,6 +112,7 @@ class AgentHeartbeat(BaseModel):
     cpu_cores: int = Field(ge=1, le=1024)
     agent_version: str = Field(default="unknown", max_length=32)
     uptime: str = Field(default="unknown", max_length=64)
+    info: dict = {}
 
     @model_validator(mode="after")
     def _used_must_not_exceed_total(self) -> "AgentHeartbeat":
