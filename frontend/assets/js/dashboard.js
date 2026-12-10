@@ -49,8 +49,15 @@ const app = createApp({
     const formError = ref("");
     const deployCommand = ref("");
 
+    const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
+    const paged = computed(() => {
+      const p = Math.min(page.value, pageCount.value);
+      return filtered.value.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE);
+    });
     const canWrite = computed(() => !authRequired.value || (user.value && user.value.role !== "viewer"));
     const isAdmin = computed(() => user.value && user.value.role === "admin");
+    const page = ref(1);
+    const PAGE_SIZE = 20;
     const filtered = computed(() => servers.value.filter((s) => {
       const q = search.value.trim().toLowerCase();
       const matchQ = !q || (s.name + " " + s.host).toLowerCase().includes(q);
@@ -230,6 +237,27 @@ const app = createApp({
       } : { name: "", host: "", region: "", provider: "", notes: "", tags: "" });
       formDialog.value.showModal();
     }
+    function installCommand(serverId, token) {
+      const origin = window.location.origin;
+      return "curl -fsSL " + origin + "/agent/vps_agent.py -o /opt/vps_agent.py && " +
+        "VPS_PANEL_URL='" + origin + "' VPS_AGENT_SERVER_ID='" + serverId +
+        "' VPS_AGENT_TOKEN='" + token + "' nohup python3 /opt/vps_agent.py " +
+        "> /var/log/vps-agent.log 2>&1 &";
+    }
+    async function copyDeploy() {
+      try {
+        await navigator.clipboard.writeText(deployCommand.value);
+        showToast("部署命令已复制");
+      } catch (_) { showToast("复制失败，请手动选中复制"); }
+    }
+    function downloadDeploy() {
+      const blob = new Blob([deployCommand.value + "\n"], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "vps-agent-deploy.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
     async function submitForm() {
       formError.value = "";
       const payload = {
@@ -244,17 +272,42 @@ const app = createApp({
           showToast("服务器配置已更新");
         } else {
           const created = await VpsApi.createServer(payload);
-          deployCommand.value =
-            'export VPS_PANEL_URL="' + window.location.origin + '"\n' +
-            'export VPS_AGENT_SERVER_ID="' + created.id + '"\n' +
-            'export VPS_AGENT_TOKEN="' + created.agent_token + '"\n' +
-            "python3 agent/vps_agent.py";
+          deployCommand.value = installCommand(created.id, created.agent_token);
           tokenDialog.value.showModal();
           showToast("服务器已添加");
         }
         formDialog.value.close();
         await refresh();
       } catch (error) { formError.value = error.message; }
+    }
+    const bulkDialog = ref(null);
+    const bulkText = ref("");
+    const bulkBusy = ref(false);
+    async function submitBulk() {
+      const lines = bulkText.value.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) { showToast("请先粘贴服务器清单"); return; }
+      bulkBusy.value = true;
+      const commands = [];
+      const failures = [];
+      for (const line of lines) {
+        const parts = line.split(/[,，\t ]+/).filter(Boolean);
+        const name = parts[0], host = parts[1], providerName = parts[2] || "";
+        if (!name || !host) { failures.push(line + "（格式不对）"); continue; }
+        try {
+          const created = await VpsApi.createServer({ name, host, provider: providerName, tags: [], notes: "" });
+          commands.push("# " + name + " (" + host + ")\n" + installCommand(created.id, created.agent_token));
+        } catch (error) { failures.push(name + "：" + error.message); }
+      }
+      bulkBusy.value = false;
+      bulkDialog.value.close();
+      bulkText.value = "";
+      if (commands.length) {
+        deployCommand.value = commands.join("\n\n");
+        tokenDialog.value.showModal();
+        showToast("已添加 " + commands.length + " 台，部署命令请下载保存");
+      }
+      if (failures.length) showToast("有 " + failures.length + " 台未添加：" + failures[0]);
+      await refresh();
     }
     async function removeServer(server) {
       if (!window.confirm("确定删除“" + server.name + "”（" + server.host + "）吗？此操作不可撤销。")) return;
@@ -268,11 +321,7 @@ const app = createApp({
       if (!window.confirm("重置“" + server.name + "”的 Agent Token？旧 Token 会立即失效。")) return;
       try {
         const result = await VpsApi.rotateAgentToken(server.id);
-        deployCommand.value =
-          'export VPS_PANEL_URL="' + window.location.origin + '"\n' +
-          'export VPS_AGENT_SERVER_ID="' + server.id + '"\n' +
-          'export VPS_AGENT_TOKEN="' + result.token + '"\n' +
-          "python3 agent/vps_agent.py";
+        deployCommand.value = installCommand(created.id, created.agent_token);
         tokenDialog.value.showModal();
       } catch (error) { showToast(error.message); }
     }
@@ -289,11 +338,11 @@ const app = createApp({
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, updatedAt, toast,
-      detail, trend, range, users, newUser, newUserError, formDialog, tokenDialog, editing, form,
-      formError, deployCommand, canWrite, isAdmin, filtered,
+      detail, trend, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, formDialog, tokenDialog, editing, form,
+      formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, openForm, submitForm, removeServer, rotateToken, refresh
+      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `
@@ -358,6 +407,7 @@ const app = createApp({
             <option value="all">全部状态</option><option value="online">在线</option>
             <option value="offline">离线</option><option value="unknown">未知</option>
           </select>
+          <button v-if="canWrite" class="btn" @click="bulkDialog.showModal()">批量添加</button>
           <button v-if="canWrite" class="btn primary" @click="openForm(null)">＋ 添加服务器</button>
         </div>
         <div v-if="!filtered.length" class="empty">没有符合条件的服务器</div>
@@ -366,7 +416,7 @@ const app = createApp({
             <th>CPU</th><th class="hide-mobile">内存</th><th class="hide-mobile">磁盘</th>
             <th class="hide-mobile">区域</th><th v-if="canWrite"></th></tr></thead>
           <tbody>
-            <tr v-for="s in filtered" :key="s.id" class="clickable" @click="openDetail(s)">
+            <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)">
               <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></td>
               <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></td>
               <td class="hide-mobile">
@@ -399,6 +449,11 @@ const app = createApp({
             </tr>
           </tbody>
         </table>
+        <div v-if="pageCount > 1" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 20px">
+          <span class="sub">共 {{ filtered.length }} 台 · 第 {{ page }} / {{ pageCount }} 页</span>
+          <button class="btn small" :disabled="page <= 1" @click="page--">上一页</button>
+          <button class="btn small" :disabled="page >= pageCount" @click="page++">下一页</button>
+        </div>
       </section>
       <div class="footer-note"><span>实时同步自 Agent · 每 30 秒自动刷新</span><span>更新于 {{ updatedAt }}</span></div>
     </template>
@@ -474,7 +529,7 @@ const app = createApp({
       </section>
       <section class="panel">
         <table>
-          <thead><tr><th>用户</th><th>角色</th><th>注册时间</th><th>分配权限</th></tr></thead>
+          <thead><tr><th>用户</th><th>角色</th><th>注册时间</th><th>分配权限</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id">
               <td><b>{{ u.username }}</b><span class="sub" v-if="user && u.id === user.id">（你）</span></td>
@@ -488,6 +543,10 @@ const app = createApp({
                   <option value="operator">操作员（可管理服务器）</option>
                   <option value="admin">管理员（全部权限）</option>
                 </select>
+              </td>
+              <td>
+                <button class="btn small" @click="resetUserPassword(u)">重置密码</button>
+                <button v-if="user && u.id !== user.id" class="btn danger small" @click="removeUser(u)">删除</button>
               </td>
             </tr>
           </tbody>
@@ -517,10 +576,23 @@ const app = createApp({
 
   <dialog ref="tokenDialog"><div class="dialog-body">
     <h2>Agent 部署命令</h2>
-    <p class="sub" style="margin-bottom:12px">完整 Token 仅展示一次，请妥善保存。在目标服务器上执行：</p>
-    <textarea class="input command" readonly v-model="deployCommand"></textarea>
+    <p class="sub" style="margin-bottom:12px">在目标服务器上粘贴执行即可（自动下载 Agent 并后台运行）。Token 仅展示一次，请下载保存：</p>
+    <textarea class="input command" readonly v-model="deployCommand" rows="6"></textarea>
     <div class="dialog-actions">
+      <button class="btn" @click="copyDeploy">复制命令</button>
+      <button class="btn" @click="downloadDeploy">下载保存</button>
       <button class="btn primary" @click="tokenDialog.close(); deployCommand = ''">我已保存</button>
+    </div>
+  </div></dialog>
+
+  <dialog ref="bulkDialog"><div class="dialog-body">
+    <h2>批量添加服务器</h2>
+    <p class="sub" style="margin-bottom:12px">每行一台，格式：名称 IP 服务商（服务商可省略，空格或逗号分隔）。添加后生成全部部署命令，可一次下载。</p>
+    <textarea class="input command" v-model="bulkText" rows="8"
+      placeholder="tokyo-1 203.0.113.10 AkileCloud&#10;tokyo-2 203.0.113.11 AkileCloud"></textarea>
+    <div class="dialog-actions">
+      <button class="btn" @click="bulkDialog.close()">取消</button>
+      <button class="btn primary" :disabled="bulkBusy" @click="submitBulk">{{ bulkBusy ? '添加中…' : '批量添加' }}</button>
     </div>
   </div></dialog>
 
