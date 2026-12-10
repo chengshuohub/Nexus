@@ -423,3 +423,8 @@ html[data-theme="gradient"] .user-chip .btn{background:rgba(255,255,255,.25);col
 .brand strong{font-size:21px}
 .role-badge.admin{background:rgba(251,191,36,.22);color:#fbbf24}
 html[data-theme="minimal"] .role-badge.admin,html[data-theme="swiss"] .role-badge.admin,html[data-theme="neumorph"] .role-badge.admin,html[data-theme="bento"] .role-badge.admin{background:#fef3c7;color:#b45309}
+.detail-grid{align-items:start}
+.chart-card{padding:16px 18px}
+.chart-card svg{height:88px}
+.chart-card .big{font-size:24px}
+.mini-grid{margin-top:16px}
