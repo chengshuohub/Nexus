@@ -941,13 +941,13 @@ const app = createApp({
   </div>
 
   <dialog ref="formDialog"><div class="dialog-body">
-    <h2>{{ editing ? '编辑服务器' : '添加服务器' }}</h2>
+    <h2>{{ editing ? '编辑服务器' : '添加服务器' }}</h2><p class="hint" v-if="editing">公网 IP、所在地区、服务商为身份信息，不可修改。</p>
     <form @submit.prevent="submitForm">
       <label class="field">服务器名称 *<input class="input" v-model="form.name" required maxlength="100"></label>
       <label class="field">公网 IP *<input class="input" v-model="form.host" required maxlength="255" placeholder="例如 203.0.113.10" :disabled="!!editing"></label>
       <template v-if="editing">
-        <label class="field">所在地区<input class="input" v-model="form.region" maxlength="100"></label>
-        <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100"></label>
+        <label class="field">所在地区<input class="input" v-model="form.region" maxlength="100" disabled></label>
+        <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100" disabled></label>
       </template>
       <label class="field">标签（逗号分隔）<input class="input" v-model="form.tags" placeholder="production, edge"></label>
       <div style="display:flex;gap:12px">
