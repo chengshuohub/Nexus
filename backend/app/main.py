@@ -500,8 +500,9 @@ def get_server(server_id: str) -> Server:
 
 
 @app.put("/api/servers/{server_id}", response_model=Server)
-def update_server(server_id: str, data: ServerUpdate) -> Server:
+def update_server(server_id: str, data: ServerUpdate, request: Request) -> Server:
     """Update configuration while preserving the existing server ID."""
+    before = provider.get_server(server_id)
     data = validate_server_input(data)
     try:
         server = provider.update_server(server_id, data)
@@ -509,6 +510,10 @@ def update_server(server_id: str, data: ServerUpdate) -> Server:
         raise HTTPException(status_code=409, detail="A server with this name or IP already exists") from error
     if server is None:
         raise HTTPException(status_code=404, detail="Server not found")
+    if before is not None and before.name != server.name:
+        _audit(request, "重命名服务器", "{} → {}".format(before.name, server.name))
+    else:
+        _audit(request, "编辑服务器", server.name)
     return server
 
 
