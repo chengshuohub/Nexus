@@ -28,7 +28,7 @@ const I18N = {
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
     theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
-    switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
+    heroSub:"个人服务器监控面板", hero1:"八套独立主题，中英文切换", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
     loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", saveChanges:"保存修改",
     deployTitle:"首次部署", deploySub:"选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。",
     deploySqlite:"SQLite 临时数据库", deploySqliteSub:"单文件存储，无需安装数据库，立即开始",
@@ -102,7 +102,7 @@ const I18N = {
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
     theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
-    switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
+    heroSub:"Personal server monitoring panel", hero1:"Eight independent themes, bilingual UI", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
     loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", saveChanges:"Save changes",
     deployTitle:"First-time setup", deploySub:"Choose how panel data is stored. SQLite works out of the box for trials and small personal use; MySQL suits long-term production.",
     deploySqlite:"SQLite (temporary)", deploySqliteSub:"Single-file storage, no database to install, start instantly",
@@ -867,6 +867,16 @@ const app = createApp({
   </div>
 
   <div v-else-if="needsSetup || (authRequired && !user)" class="auth-wrap">
+    <div class="auth-hero">
+      <img class="auth-hero-logo" src="/assets/logo.svg" alt="Nexus">
+      <h2>Nexus</h2>
+      <p>{{ t('heroSub') }}</p>
+      <ul>
+        <li>{{ t('hero1') }}</li>
+        <li>{{ t('hero2') }}</li>
+        <li>{{ t('hero3') }}</li>
+      </ul>
+    </div>
     <div class="auth-card">
       <div class="brand"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>

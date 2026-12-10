@@ -516,3 +516,14 @@ html[data-theme="swiss"] .info-list .k{text-transform:uppercase;letter-spacing:1
   html[data-theme="glass"] .mini-grid,html[data-theme="minimal"] .mini-grid,
   html[data-theme="neumorph"] .mini-grid,html[data-theme="gradient"] .mini-grid{grid-template-columns:repeat(2,1fr)}
 }
+.auth-wrap{display:flex;align-items:center;justify-content:center;gap:56px;flex-wrap:wrap}
+.auth-hero{max-width:380px;text-align:left}
+.auth-hero-logo{width:84px;height:84px;border-radius:22px}
+.auth-hero h2{font-size:44px;margin:18px 0 6px;letter-spacing:-.5px}
+.auth-hero p{color:var(--muted);font-size:16px;margin:0 0 22px}
+.auth-hero ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.auth-hero li{padding:13px 16px;border:1px solid var(--card-border);border-radius:14px;background:var(--card);font-size:14px}
+.auth-hero li::before{content:"✓ ";color:var(--accent-2,#34d399);font-weight:800}
+.auth-card{width:min(420px,100%);padding:38px 36px}
+.auth-card .btn.primary{padding:13px;font-size:15px}
+@media(max-width:860px){.auth-hero{display:none}}
