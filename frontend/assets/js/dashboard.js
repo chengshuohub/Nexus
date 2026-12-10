@@ -103,7 +103,8 @@ const app = createApp({
       "Serbia": "塞尔维亚", "Hungary": "匈牙利", "Slovakia": "斯洛伐克", "Slovenia": "斯洛文尼亚"
     };
     function regionLabel(region) {
-      if (!region) return "等待探测";
+      if (!region || region === "未知") return "🏠 本地";
+      if (region === "本地") return "🏠 本地";
       const parts = region.split("·").map((x) => x.trim());
       const countryZh = COUNTRY_ZH[parts[0]];
       const cityZh = parts[1] ? CITY_ZH[parts[1]] : "";
@@ -113,7 +114,7 @@ const app = createApp({
       return flagFor(region) + " " + region;
     }
     function regionSub(region) {
-      return region || "";
+      return (!region || region === "未知") ? "本机 / 内网" : region;
     }
     const CITY_ZH = {
       "Los Angeles": "洛杉矶", "San Jose": "圣何塞", "San Francisco": "旧金山",
@@ -147,7 +148,7 @@ const app = createApp({
       "Nuremberg": "纽伦堡", "Falkenstein": "法尔肯施泰因", "Helsinki ": "赫尔辛基"
     };
     function datacenterLabel(region) {
-      if (!region) return "—";
+      if (!region || region === "未知") return "本机";
       const parts = region.split("·").map((x) => x.trim());
       if (parts.length <= 1) return "—";
       const city = parts.slice(1).join(" · ");
