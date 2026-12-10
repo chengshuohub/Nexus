@@ -107,6 +107,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         provider.initialize()
         if hasattr(provider, "seed_admin_from_env"):
             provider.seed_admin_from_env()
+        try:
+            from backend.app.alerts import start_alert_loop
+
+            start_alert_loop(provider)
+        except Exception:
+            pass
         if not _auth_enforced():
             logger.warning(
                 "No panel users exist yet: login is DISABLED until the first "
@@ -117,6 +123,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if isinstance(provider, SQLAlchemyVpsProvider):
             dispose_engine()
 
+
+AGENT_LATEST_VERSION = "0.3.0"
 
 app = FastAPI(title="VPS 管理面板", version="0.2.0", lifespan=lifespan)
 
@@ -189,6 +197,16 @@ def health() -> dict:
         logger.error("Health check failed: %s", error)
         raise HTTPException(status_code=503, detail="Database unavailable") from error
     return {"status": "ok"}
+
+
+def _actor(request: Request) -> str:
+    user = getattr(request.state, "user", None)
+    return user["username"] if user else "anonymous"
+
+
+def _audit(request: Request, action: str, target: str = "") -> None:
+    if hasattr(provider, "audit"):
+        provider.audit(_actor(request), action, target)
 
 
 def _user_out(user: dict) -> UserOut:
@@ -282,6 +300,16 @@ def admin_reset_password(user_id: int, payload: PasswordReset) -> dict:
     return {"ok": True}
 
 
+@app.get("/api/admin/audit")
+def admin_audit() -> list:
+    return provider.audit_log() if hasattr(provider, "audit_log") else []
+
+
+@app.get("/api/dashboard/trend")
+def dashboard_trend(range: str = "24h") -> list:
+    return provider.aggregate_trend(range)
+
+
 @app.get("/api/admin/users", response_model=list[UserOut])
 def admin_list_users() -> list[UserOut]:
     return [_user_out(user) for user in provider.list_users()]
@@ -345,7 +373,7 @@ def validate_server_input(data):
 
 
 @app.post("/api/servers", response_model=ServerCreateResponse, status_code=201)
-def create_server(data: ServerCreate) -> ServerCreateResponse:
+def create_server(data: ServerCreate, request: Request) -> ServerCreateResponse:
     """Create a server and return its Agent token once."""
     data = validate_server_input(data)
     if not hasattr(provider, "create_server_with_token"):
@@ -354,6 +382,7 @@ def create_server(data: ServerCreate) -> ServerCreateResponse:
         server, token = provider.create_server_with_token(data)
     except DuplicateServerError as error:
         raise HTTPException(status_code=409, detail="A server with this name or IP already exists") from error
+    _audit(request, "添加服务器", server.name)
     return ServerCreateResponse(**server.model_dump(), agent_token=token)
 
 
@@ -380,10 +409,11 @@ def update_server(server_id: str, data: ServerUpdate) -> Server:
 
 
 @app.delete("/api/servers/{server_id}")
-def delete_server(server_id: str) -> dict:
+def delete_server(server_id: str, request: Request) -> dict:
     """Delete only the requested server row (and its Agent token)."""
     if not provider.delete_server(server_id):
         raise HTTPException(status_code=404, detail="Server not found")
+    _audit(request, "删除服务器", server_id)
     return {"id": server_id, "deleted": True}
 
 
@@ -406,6 +436,7 @@ def rotate_agent_token(
     token = provider.issue_agent_token(server_id)
     if token is None:
         raise HTTPException(status_code=404, detail="Server not found")
+    _audit(request, "重置 Agent Token", server_id)
     return AgentTokenResponse(
         server_id=server_id,
         token=token,
@@ -431,7 +462,7 @@ def agent_heartbeat(payload: AgentHeartbeat, request: Request) -> AgentHeartbeat
     collected_at = provider.accept_agent_heartbeat(payload)
     if collected_at is None:
         raise HTTPException(status_code=401, detail="Invalid Agent token or server")
-    return AgentHeartbeatResponse(server_id=payload.server_id, accepted=True, collected_at=collected_at)
+    return AgentHeartbeatResponse(server_id=payload.server_id, accepted=True, collected_at=collected_at, agent_latest_version=AGENT_LATEST_VERSION)
 
 
 @app.get("/api/servers/{server_id}/metrics/latest", response_model=Metrics)

@@ -30,6 +30,10 @@ const app = createApp({
     const servers = ref([]);
     const search = ref("");
     const statusFilter = ref("all");
+    const providerFilter = ref("all");
+    const tagFilter = ref("all");
+    const auditEntries = ref([]);
+    const dashTrend = ref([]);
     const updatedAt = ref("");
     const toast = ref("");
     let toastTimer = null;
@@ -46,10 +50,35 @@ const app = createApp({
     const formDialog = ref(null);
     const tokenDialog = ref(null);
     const editing = ref(null);
-    const form = reactive({ name: "", host: "", region: "", provider: "", notes: "", tags: "" });
+    const form = reactive({ name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "" });
     const formError = ref("");
     const deployCommand = ref("");
 
+    const allProviders = computed(() =>
+      [...new Set(servers.value.map((s) => s.provider).filter(Boolean))].sort());
+    const allTags = computed(() =>
+      [...new Set(servers.value.flatMap((s) => s.tags || []))].sort());
+    const expiringSoon = computed(() => servers.value.filter((s) => {
+      if (!s.expires_at) return false;
+      const days = (new Date(s.expires_at) - Date.now()) / 86400000;
+      return days <= 14;
+    }).length);
+    function expiryLabel(s) {
+      if (!s.expires_at) return "";
+      const days = Math.ceil((new Date(s.expires_at) - Date.now()) / 86400000);
+      return days < 0 ? "已到期" : days <= 14 ? days + " 天后到期" : s.expires_at + " 到期";
+    }
+    function dashPoints(key, maxValue) {
+      const points = dashTrend.value || [];
+      if (!points.length) return "";
+      const values = points.map((x) => Number(x[key]) || 0);
+      const max = maxValue || Math.max(1, ...values) * 1.15;
+      return values.map((v, i) => {
+        const x = points.length <= 1 ? 0 : (i / (points.length - 1)) * 600;
+        const y = 104 - (Math.max(0, Math.min(max, v)) / max) * 96;
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" ");
+    }
     const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
     const paged = computed(() => {
       const p = Math.min(page.value, pageCount.value);
@@ -63,7 +92,9 @@ const app = createApp({
       const q = search.value.trim().toLowerCase();
       const matchQ = !q || (s.name + " " + s.host).toLowerCase().includes(q);
       const matchS = statusFilter.value === "all" || s.status === statusFilter.value;
-      return matchQ && matchS;
+      const matchP = providerFilter.value === "all" || (s.provider || "") === providerFilter.value;
+      const matchT = tagFilter.value === "all" || (s.tags || []).includes(tagFilter.value);
+      return matchQ && matchS && matchP && matchT;
     }));
 
     function showToast(message) {
@@ -129,6 +160,7 @@ const app = createApp({
       const [sum, list] = await Promise.all([VpsApi.summary(), VpsApi.servers()]);
       summary.value = sum;
       servers.value = list;
+      try { dashTrend.value = await VpsApi.dashboardTrend(); } catch (_) { dashTrend.value = []; }
       updatedAt.value = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     async function loadDetail(id) {
@@ -138,6 +170,7 @@ const app = createApp({
     }
     async function loadUsers() {
       users.value = await VpsApi.adminUsers();
+      try { auditEntries.value = await VpsApi.audit(); } catch (_) { auditEntries.value = []; }
     }
     async function refresh() {
       try {
@@ -266,8 +299,9 @@ const app = createApp({
       Object.assign(form, server ? {
         name: server.name, host: server.host, region: server.region || "",
         provider: server.provider || "", notes: server.notes || "",
-        tags: (server.tags || []).join(", ")
-      } : { name: "", host: "", region: "", provider: "", notes: "", tags: "" });
+        tags: (server.tags || []).join(", "),
+        expires_at: server.expires_at || "", price: server.price || ""
+      } : { name: "", host: "", region: "", provider: "", notes: "", tags: "", expires_at: "", price: "" });
       formDialog.value.showModal();
     }
     function installCommand(serverId, token) {
@@ -296,7 +330,8 @@ const app = createApp({
       const payload = {
         name: form.name.trim(), host: form.host.trim(),
         notes: form.notes.trim(),
-        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean)
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        expires_at: form.expires_at || "", price: form.price.trim()
       };
       if (editing.value) { payload.region = form.region.trim(); payload.provider = form.provider.trim(); }
       try {
@@ -388,7 +423,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
@@ -445,11 +480,22 @@ const app = createApp({
         <div class="stat"><div class="label">服务器总数</div><div class="value">{{ summary.total_servers }}</div></div>
         <div class="stat"><div class="label">在线服务器</div><div class="value">{{ summary.online_servers }}</div></div>
         <div class="stat"><div class="label">离线服务器</div><div class="value">{{ summary.offline_servers }}</div></div>
+        <div class="stat"><div class="label">14 天内到期</div><div class="value">{{ expiringSoon }}</div></div>
         <div class="stat"><div class="label">平均 CPU 使用率</div>
           <div class="value">{{ Number(summary.average_cpu_percent).toFixed(1) }}<small>%</small></div>
           <div class="meter"><span :style="{width: summary.average_cpu_percent + '%'}"></span></div></div>
       </section>
 
+      <section class="panel" style="margin-bottom:16px">
+        <div class="panel-head"><h2>全部服务器趋势（24h）</h2>
+          <span class="sub">紫=平均 CPU% · 蓝=下载 MB/s · 绿=上传 MB/s</span></div>
+        <svg viewBox="0 0 600 110" preserveAspectRatio="none" style="width:100%;height:130px;display:block">
+          <line x1="0" y1="27" x2="600" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="600" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="600" y2="82" class="chart-grid"/>
+          <polyline class="chart-line line-violet" :points="dashPoints('cpu_percent', 100)"/>
+          <polyline class="chart-line line-blue" :points="dashPoints('network_download_mb_s')"/>
+          <polyline class="chart-line line-green" :points="dashPoints('network_upload_mb_s')"/>
+        </svg>
+      </section>
       <section class="panel">
         <div class="panel-head">
           <h2>服务器</h2>
@@ -457,6 +503,14 @@ const app = createApp({
           <select class="input" v-model="statusFilter">
             <option value="all">全部状态</option><option value="online">在线</option>
             <option value="offline">离线</option><option value="unknown">未知</option>
+          </select>
+          <select class="input" v-model="providerFilter" v-if="allProviders.length">
+            <option value="all">全部服务商</option>
+            <option v-for="p in allProviders" :key="p" :value="p">{{ p }}</option>
+          </select>
+          <select class="input" v-model="tagFilter" v-if="allTags.length">
+            <option value="all">全部标签</option>
+            <option v-for="tag in allTags" :key="tag" :value="tag">{{ tag }}</option>
           </select>
           <button v-if="canWrite" class="btn" @click="bulkDialog.showModal()">批量添加</button>
           <button v-if="canWrite" class="btn primary" @click="openForm(null)">＋ 添加服务器</button>
@@ -468,7 +522,8 @@ const app = createApp({
             <th class="hide-mobile">区域</th><th v-if="canWrite"></th></tr></thead>
           <tbody>
             <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)">
-              <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></td>
+              <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div>
+                <div class="sub expiry" v-if="s.expires_at">⏰ {{ expiryLabel(s) }}{{ s.price ? ' · ' + s.price : '' }}</div></td>
               <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span>
                 <div class="sub" v-if="s.status === 'offline'">数据截至 {{ fmtDate(s.metrics.collected_at) }}</div></td>
               <td class="hide-mobile">
@@ -660,6 +715,21 @@ const app = createApp({
           </tbody>
         </table>
       </section>
+      <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>操作审计日志</h2></div>
+        <div v-if="!auditEntries.length" class="empty">暂无记录</div>
+        <table v-else>
+          <thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>对象</th></tr></thead>
+          <tbody>
+            <tr v-for="(entry, i) in auditEntries.slice(0, 50)" :key="i">
+              <td class="sub">{{ fmtDate(entry.at) }}</td>
+              <td><b>{{ entry.actor }}</b></td>
+              <td>{{ entry.action }}</td>
+              <td class="sub">{{ entry.target }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
     </template>
   </div>
 
@@ -673,6 +743,10 @@ const app = createApp({
         <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100"></label>
       </template>
       <label class="field">标签（逗号分隔）<input class="input" v-model="form.tags" placeholder="production, edge"></label>
+      <div style="display:flex;gap:12px">
+        <label class="field" style="flex:1">到期日期<input class="input" type="date" v-model="form.expires_at"></label>
+        <label class="field" style="flex:1">价格<input class="input" v-model="form.price" maxlength="64" placeholder="如 $10.60/年"></label>
+      </div>
       <label class="field">备注<textarea class="input" v-model="form.notes" maxlength="2000" rows="3"></textarea></label>
       <div v-if="formError" class="form-error">{{ formError }}</div>
       <div class="dialog-actions">
@@ -692,6 +766,8 @@ const app = createApp({
       <button class="btn primary" @click="tokenDialog.close(); deployCommand = ''">我已保存</button>
     </div>
   </div></dialog>
+
+  <!-- audit log is rendered inside users view via section below -->
 
   <dialog ref="bulkDialog"><div class="dialog-body">
     <h2>批量添加服务器</h2>

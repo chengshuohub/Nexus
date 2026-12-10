@@ -70,13 +70,83 @@ class PersistentVpsProvider(VpsProvider):
         return server
 
     def _with_agent_info(self, server: Server) -> Server:
+        updates = {}
         raw = self.store.get_metadata("agent-info:" + server.id)
         if raw:
             try:
-                return server.model_copy(update={"agent_info": json.loads(raw)})
+                updates["agent_info"] = json.loads(raw)
             except ValueError:
                 pass
-        return server
+        billing = self.store.get_metadata("billing:" + server.id)
+        if billing:
+            try:
+                data = json.loads(billing)
+                updates["expires_at"] = data.get("expires_at", "")
+                updates["price"] = data.get("price", "")
+            except ValueError:
+                pass
+        return server.model_copy(update=updates) if updates else server
+
+    def _save_billing(self, server_id: str, values: dict) -> None:
+        self.store.set_metadata("billing:" + server_id, json.dumps({
+            "expires_at": values.get("expires_at", ""),
+            "price": values.get("price", ""),
+        }))
+
+    # -- audit log ---------------------------------------------------------
+    def audit(self, actor: str, action: str, target: str = "") -> None:
+        try:
+            self.initialize()
+            raw = self.store.get_metadata("audit-log")
+            entries = json.loads(raw) if raw else []
+        except Exception:
+            entries = []
+        entries.append({
+            "at": datetime.now(timezone.utc).isoformat(),
+            "actor": actor or "system", "action": action, "target": target,
+        })
+        try:
+            self.store.set_metadata("audit-log", json.dumps(entries[-500:]))
+        except Exception:
+            pass
+
+    def audit_log(self) -> list:
+        self.initialize()
+        raw = self.store.get_metadata("audit-log")
+        try:
+            return list(reversed(json.loads(raw))) if raw else []
+        except ValueError:
+            return []
+
+    def aggregate_trend(self, range_key: str = "24h") -> list:
+        """Average CPU and total network rate across all servers per bucket."""
+        self.initialize()
+        step_seconds, point_count = HISTORY_RANGES.get(range_key, HISTORY_RANGES["24h"])
+        end_epoch = time.time()
+        start_epoch = end_epoch - step_seconds * (point_count - 1)
+        start_at = datetime.fromtimestamp(start_epoch, timezone.utc)
+        end_at = datetime.fromtimestamp(end_epoch, timezone.utc)
+        buckets = {}
+        for server in self.store.list_servers():
+            for sample in self.store.list_history(server.id, start_at, end_at):
+                bucket = int((sample.sampled_at.timestamp() - start_epoch) // step_seconds)
+                bucket = max(0, min(point_count - 1, bucket))
+                entry = buckets.setdefault(bucket, {"cpu": [], "down": 0.0, "up": 0.0, "n": 0})
+                entry["cpu"].append(sample.metrics.cpu_percent)
+                entry["down"] += sample.metrics.network_download_mb_s
+                entry["up"] += sample.metrics.network_upload_mb_s
+                entry["n"] += 1
+        points = []
+        for bucket in sorted(buckets):
+            entry = buckets[bucket]
+            points.append({
+                "timestamp": datetime.fromtimestamp(
+                    start_epoch + bucket * step_seconds, timezone.utc).isoformat(),
+                "cpu_percent": round(sum(entry["cpu"]) / len(entry["cpu"]), 1),
+                "network_download_mb_s": round(entry["down"] / max(1, entry["n"]), 3),
+                "network_upload_mb_s": round(entry["up"] / max(1, entry["n"]), 3),
+            })
+        return points
 
     def list_servers(self) -> List[Server]:
         self.initialize()
@@ -158,7 +228,9 @@ class PersistentVpsProvider(VpsProvider):
                     collected_at=now,
                 ),
             )
-            return self.store.insert_server(server)
+            created = self.store.insert_server(server)
+            self._save_billing(created.id, values)
+            return created
 
     def create_server_with_token(self, data: ServerInput) -> Tuple[Server, str]:
         """Create a server and its Agent token, rolling back if token issue fails."""
@@ -193,7 +265,10 @@ class PersistentVpsProvider(VpsProvider):
                 "tags": values["tags"],
             })
             result = self.store.update_server(updated)
-            return self._with_effective_status(result) if result is not None else None
+            if result is not None:
+                self._save_billing(server_id, values)
+                return self._with_agent_info(self._with_effective_status(result))
+            return None
 
     def delete_server(self, server_id: str) -> bool:
         with self._lock:

@@ -163,3 +163,12 @@ python -m pytest backend/integration_tests/test_mysql_migrations.py -v
 - **历史数据**：心跳采样保留 `VPS_PANEL_HISTORY_RETENTION_DAYS`（默认 30 天），超期自动清理；趋势接口按时间桶降采样返回平均值。
 - **地区/服务商探测**：地区或服务商为空时，后台异步通过 ipwho.is 查询公网 IP 归属（每天最多一次，不阻塞心跳）；设置 `VPS_PANEL_GEOIP=0` 可关闭，避免把服务器 IP 发给第三方。
 - **并发**：心跳与编辑在进程内串行化，请以单 worker 运行 uvicorn。
+
+## 告警
+
+设置环境变量 `VPS_PANEL_ALERT_WEBHOOK_URL` 后，服务器离线、CPU/磁盘超阈值
+（`VPS_PANEL_ALERT_CPU_PERCENT` / `VPS_PANEL_ALERT_DISK_PERCENT`，默认 90）、
+到期前提醒（`VPS_PANEL_ALERT_EXPIRY_DAYS`，默认 7 天）会 POST JSON
+`{"text": "..."}` 到该地址，可接 Telegram/企业微信/Slack 中转。
+未配置时告警只写面板日志。Agent 会在心跳响应里发现新版本并自动升级
+（`VPS_AGENT_NO_UPDATE=1` 可关闭）。

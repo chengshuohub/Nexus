@@ -18,6 +18,8 @@ import socket
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+AGENT_VERSION = "0.3.0"
+
 
 def _command_output(*args):
     result = subprocess.run(
@@ -307,7 +309,7 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
         "operating_system": "{} {}".format(platform.system(), platform.release()),
         "cpu_model": cpu_model,
         "cpu_cores": cpu_cores,
-        "agent_version": "0.3.0",
+        "agent_version": AGENT_VERSION,
         "info": _extra_info(received, sent),
         "uptime": _uptime(),
     }, previous_cpu, (received, sent)
@@ -322,11 +324,37 @@ def send(payload):
     for attempt in range(2):
         try:
             with opener.open(request, timeout=30) as response:
+                body = response.read()
+                try:
+                    latest = json.loads(body).get("agent_latest_version", "")
+                except ValueError:
+                    latest = ""
+                if latest and latest != AGENT_VERSION:
+                    _self_update(opener, latest)
                 return response.status
         except Exception:
             if attempt == 1:
                 raise
             time.sleep(2)
+
+
+def _self_update(opener, latest):
+    """Download the newer Agent from the panel and restart into it."""
+    if os.environ.get("VPS_AGENT_NO_UPDATE"):
+        return
+    url = os.environ["VPS_PANEL_URL"].rstrip("/") + "/agent/vps_agent.py"
+    request = urllib.request.Request(url, headers={"User-Agent": "VPS-Agent/" + AGENT_VERSION})
+    with opener.open(request, timeout=30) as response:
+        code = response.read()
+    if b"AGENT_VERSION" not in code or len(code) < 1000:
+        logging.warning("Agent update download looks invalid; skipping")
+        return
+    path = os.path.abspath(__file__)
+    with open(path + ".new", "wb") as handle:
+        handle.write(code)
+    os.replace(path + ".new", path)
+    logging.info("Agent updated to %s; restarting", latest)
+    os.execv(sys.executable, [sys.executable, path])
 
 
 def main():

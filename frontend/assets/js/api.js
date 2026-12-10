@@ -83,6 +83,8 @@ window.VpsApi = (() => {
     rotateAgentToken: (id, password) => send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST", { password }),
     history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
     adminUsers: () => get("/api/admin/users"),
+    audit: () => get("/api/admin/audit"),
+    dashboardTrend: () => get("/api/dashboard/trend?range=24h"),
     adminCreateUser: (username, password) => send("/api/admin/users", "POST", { username, password }),
     adminDeleteUser: (id) => send(`/api/admin/users/${id}`, "DELETE"),
     changePassword: (current, next) => send("/api/auth/password", "PUT",

@@ -22,6 +22,8 @@ class ServerInput(BaseModel):
     disk_total_gb: float = Field(default=1, gt=0, le=1048576)
     notes: str = Field(default="", max_length=2000)
     tags: list[str] = Field(default_factory=list, max_length=20)
+    expires_at: str = Field(default="", max_length=10)  # YYYY-MM-DD
+    price: str = Field(default="", max_length=64)
 
 
 class ServerCreate(ServerInput):
@@ -62,6 +64,8 @@ class Server(BaseModel):
     tags: list[str]
     metrics: Metrics
     agent_info: dict = {}
+    expires_at: str = ""
+    price: str = ""
 
 
 class ServerCreateResponse(Server):
@@ -140,6 +144,7 @@ class AgentHeartbeatResponse(BaseModel):
     server_id: str
     accepted: bool
     collected_at: datetime
+    agent_latest_version: str = ""
 
 
 class RegisterRequest(BaseModel):
