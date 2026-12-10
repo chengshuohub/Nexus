@@ -1,4 +1,6 @@
-# VPS 管理面板
+# Nexus
+
+> 个人服务器监控面板 —— 八套主题、OAuth2 账号、Agent 心跳、告警与流量统计。
 
 个人 VPS 监控管理面板：Agent 心跳上报真实指标，浏览器里管理全部服务器。后端 Python + FastAPI，前端 Vue 3（本地 vendored，无构建步骤）。Agent 不使用 SSH，不保存密码或私钥。
 
