@@ -439,7 +439,8 @@ const app = createApp({
           <tbody>
             <tr v-for="s in paged" :key="s.id" class="clickable" @click="openDetail(s)">
               <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></td>
-              <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></td>
+              <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span>
+                <div class="sub" v-if="s.status === 'offline'">数据截至 {{ fmtDate(s.metrics.collected_at) }}</div></td>
               <td class="hide-mobile">
                 <template v-if="s.cpu_cores > 0"><b>{{ s.cpu_cores }} vCPU</b>
                   <div class="sub">{{ s.cpu_model || 'CPU 型号未知' }}</div>
@@ -447,18 +448,18 @@ const app = createApp({
                 </template>
                 <template v-else><b>等待 Agent 上报</b><div class="sub">部署 Agent 后显示硬件信息</div></template>
               </td>
-              <td><div class="metric"><div class="line"><b>{{ s.metrics.cpu_percent.toFixed(1) }}%</b></div>
-                <div class="meter"><span :class="meterClass(s.metrics.cpu_percent)" :style="{width: s.metrics.cpu_percent + '%'}"></span></div></div></td>
+              <td><div class="metric"><div class="line"><b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(1) + '%' : '—' }}</b></div>
+                <div class="meter"><span :class="meterClass(s.metrics.cpu_percent)" :style="{width: (s.status === 'online' ? s.metrics.cpu_percent : 0) + '%'}"></span></div></div></td>
               <td class="hide-mobile"><div class="metric">
-                <div class="line"><b>{{ pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(1) }}%</b>
-                <span>{{ s.metrics.memory_used_gb.toFixed(1) }} / {{ s.metrics.memory_total_gb.toFixed(1) }} GB</span></div>
+                <div class="line"><b>{{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(1) + '%' : '—' }}</b>
+                <span>{{ s.status === 'online' ? s.metrics.memory_used_gb.toFixed(1) + ' / ' : '' }}{{ s.metrics.memory_total_gb.toFixed(1) }} GB</span></div>
                 <div class="meter"><span :class="meterClass(pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb))"
-                  :style="{width: pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) + '%'}"></span></div></div></td>
+                  :style="{width: (s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) : 0) + '%'}"></span></div></div></td>
               <td class="hide-mobile"><div class="metric">
-                <div class="line"><b>{{ pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(1) }}%</b>
-                <span>{{ s.metrics.disk_used_gb.toFixed(1) }} / {{ s.metrics.disk_total_gb.toFixed(1) }} GB</span></div>
+                <div class="line"><b>{{ s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(1) + '%' : '—' }}</b>
+                <span>{{ s.status === 'online' ? s.metrics.disk_used_gb.toFixed(1) + ' / ' : '' }}{{ s.metrics.disk_total_gb.toFixed(1) }} GB</span></div>
                 <div class="meter"><span :class="meterClass(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb))"
-                  :style="{width: pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) + '%'}"></span></div></div></td>
+                  :style="{width: (s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0) + '%'}"></span></div></div></td>
               <td class="hide-mobile">{{ s.region || '等待探测' }}</td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
