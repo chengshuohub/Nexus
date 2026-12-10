@@ -9,20 +9,37 @@ window.VpsApi = (() => {
     else localStorage.removeItem(TOKEN_KEY);
   };
 
+  // Never surface raw technical errors; map everything to a friendly hint.
   function errorMessage(payload, status) {
-    const detail = payload && payload.detail;
-    if (typeof detail === "string" && detail) return detail;
-    if (Array.isArray(detail) && detail.length) {
-      return detail.map((item) => item.msg || JSON.stringify(item)).join("；");
+    const detail = String((payload && payload.detail) || "");
+    if (status === 401) {
+      return detail.includes("Incorrect")
+        ? "用户名或密码不正确，请重试"
+        : "登录已过期，请重新登录";
     }
-    return `请求失败 (${status})`;
+    if (status === 403) return "你的账号没有权限做这个操作";
+    if (status === 404) return "要找的内容不存在，可能已被删除";
+    if (status === 409) {
+      return detail.includes("Username")
+        ? "这个用户名已被使用，换一个试试"
+        : "名称或 IP 已被其他服务器使用";
+    }
+    if (status === 422 || status === 400) return "输入有误，请检查后重试（密码至少 8 位，IP 需为有效地址）";
+    if (status === 429) return "操作太频繁，请稍后再试";
+    if (status >= 500) return "服务器开小差了，请稍后再试";
+    return "操作没有成功，请稍后再试";
   }
 
   async function request(path, options = {}) {
     const headers = { Accept: "application/json", ...(options.headers || {}) };
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(path, { ...options, headers });
+    let response;
+    try {
+      response = await fetch(path, { ...options, headers });
+    } catch (_) {
+      throw new Error("连接不上服务器，请检查网络后重试");
+    }
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401 && path !== "/api/auth/token") {
       setToken("");
@@ -64,6 +81,7 @@ window.VpsApi = (() => {
     rotateAgentToken: (id) => send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST"),
     history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
     adminUsers: () => get("/api/admin/users"),
+    adminCreateUser: (username, password) => send("/api/admin/users", "POST", { username, password }),
     setUserRole: (id, role) => send(`/api/admin/users/${id}/role`, "PUT", { role })
   };
 })();

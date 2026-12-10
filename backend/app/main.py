@@ -184,6 +184,7 @@ def auth_status(request: Request) -> dict:
     user = _current_user(request)
     return {
         "auth_required": _auth_enforced(),
+        "needs_setup": not (hasattr(provider, "has_admin") and provider.has_admin()),
         "authenticated": user is not None,
         "user": _user_out(user).model_dump() if user else None,
     }
@@ -228,6 +229,15 @@ def me(request: Request) -> UserOut:
     user = _current_user(request)
     if user is None:
         raise HTTPException(status_code=401, detail="Login required")
+    return _user_out(user)
+
+
+@app.post("/api/admin/users", response_model=UserOut, status_code=201)
+def admin_create_user(payload: RegisterRequest) -> UserOut:
+    """Admin creates a viewer-only account for someone else."""
+    user = provider.admin_create_user(payload.username.strip(), payload.password)
+    if user is None:
+        raise HTTPException(status_code=409, detail="Username already exists")
     return _user_out(user)
 
 

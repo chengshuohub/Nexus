@@ -10,12 +10,20 @@ const app = createApp({
   setup() {
     const loading = ref(true);
     const authRequired = ref(false);
+    const needsSetup = ref(false);
     const user = ref(null);
     const authMode = ref("login"); // login | register
     const authForm = reactive({ username: "", password: "" });
     const authError = ref("");
     const authBusy = ref(false);
-    const theme = ref(localStorage.getItem("vps-panel-theme") || "dark");
+    const THEMES = [
+      { id: "midnight", label: "深空" }, { id: "light", label: "云白" },
+      { id: "ocean", label: "海洋" }, { id: "forest", label: "森林" },
+      { id: "sunset", label: "落日" }, { id: "violet", label: "紫罗兰" },
+      { id: "rose", label: "玫瑰" }, { id: "graphite", label: "石墨" }
+    ];
+    const savedTheme = localStorage.getItem("vps-panel-theme");
+    const theme = ref(THEMES.some((x) => x.id === savedTheme) ? savedTheme : "midnight");
 
     const view = ref("dashboard"); // dashboard | detail | users
     const summary = ref({ total_servers: 0, online_servers: 0, offline_servers: 0, average_cpu_percent: 0 });
@@ -27,10 +35,12 @@ const app = createApp({
     let toastTimer = null;
 
     const detail = ref(null);
-    const history = ref({ points: [], source: "empty" });
+    const trend = ref({ points: [], source: "empty" });
     const range = ref("1h");
 
     const users = ref([]);
+    const newUser = reactive({ username: "", password: "" });
+    const newUserError = ref("");
 
     const formDialog = ref(null);
     const tokenDialog = ref(null);
@@ -57,10 +67,7 @@ const app = createApp({
       document.documentElement.dataset.theme = theme.value;
       localStorage.setItem("vps-panel-theme", theme.value);
     }
-    function toggleTheme() {
-      theme.value = theme.value === "dark" ? "light" : "dark";
-      applyTheme();
-    }
+    function setTheme(id) { theme.value = id; applyTheme(); }
     const pct = (used, total) => (total > 0 ? Math.min(100, (used / total) * 100) : 0);
     const meterClass = (value) => (value >= 90 ? "danger" : value >= 75 ? "warn" : "");
     const fmtDate = (value) => {
@@ -68,7 +75,7 @@ const app = createApp({
       return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
     };
     function chartPoints(key, maxValue) {
-      const points = history.value.points || [];
+      const points = trend.value.points || [];
       if (!points.length) return "";
       const values = points.map((p) => Number(p[key]) || 0);
       const max = maxValue || Math.max(1, ...values) * 1.15;
@@ -87,7 +94,7 @@ const app = createApp({
     }
     async function loadDetail(id) {
       detail.value = await VpsApi.server(id);
-      history.value = await VpsApi.history(id, range.value);
+      trend.value = await VpsApi.history(id, range.value);
     }
     async function loadUsers() {
       users.value = await VpsApi.adminUsers();
@@ -105,8 +112,9 @@ const app = createApp({
       try {
         const status = await VpsApi.authStatus();
         authRequired.value = status.auth_required;
+        needsSetup.value = Boolean(status.needs_setup);
         user.value = status.user;
-        if (!authRequired.value || user.value) {
+        if (!needsSetup.value && (!authRequired.value || user.value)) {
           const match = window.location.pathname.match(/^\/servers\/(.+)$/);
           if (match) {
             view.value = "detail";
@@ -123,7 +131,16 @@ const app = createApp({
       authError.value = "";
       authBusy.value = true;
       try {
-        if (authMode.value === "register") {
+        if (needsSetup.value) {
+          await VpsApi.register(authForm.username.trim(), authForm.password);
+          user.value = await VpsApi.login(authForm.username.trim(), authForm.password);
+          needsSetup.value = false;
+          authRequired.value = true;
+          authForm.password = "";
+          view.value = "dashboard";
+          await loadDashboard();
+          showToast("管理员账号创建成功，欢迎使用");
+        } else if (authMode.value === "register") {
           await VpsApi.register(authForm.username.trim(), authForm.password);
           showToast("注册成功，默认查看权限，请登录");
           authMode.value = "login";
@@ -160,9 +177,18 @@ const app = createApp({
     async function changeRange(next) {
       range.value = next;
       if (detail.value) {
-        try { history.value = await VpsApi.history(detail.value.id, next); }
+        try { trend.value = await VpsApi.history(detail.value.id, next); }
         catch (error) { showToast(error.message); }
       }
+    }
+    async function createViewer() {
+      newUserError.value = "";
+      try {
+        await VpsApi.adminCreateUser(newUser.username.trim(), newUser.password);
+        showToast("已创建查看账号 " + newUser.username.trim());
+        newUser.username = ""; newUser.password = "";
+        await loadUsers();
+      } catch (error) { newUserError.value = error.message; }
     }
     async function changeRole(target, role) {
       try {
@@ -239,24 +265,25 @@ const app = createApp({
     onUnmounted(() => clearInterval(timer));
 
     return {
-      loading, authRequired, user, authMode, authForm, authError, authBusy, theme,
+      loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, updatedAt, toast,
-      detail, history, range, users, formDialog, tokenDialog, editing, form,
+      detail, trend, range, users, newUser, newUserError, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
-      toggleTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, openForm, submitForm, removeServer, rotateToken, refresh
+      THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
+      changeRange, changeRole, createViewer, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `
   <div v-if="loading" class="auth-wrap"><p>加载中…</p></div>
 
-  <div v-else-if="authRequired && !user" class="auth-wrap">
+  <div v-else-if="needsSetup || (authRequired && !user)" class="auth-wrap">
     <div class="auth-card">
       <div class="brand"><span class="brand-mark">N</span>
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
-      <h1>{{ authMode === 'login' ? '登录面板' : '注册账号' }}</h1>
-      <p>{{ authMode === 'login' ? '使用你的账号登录 VPS 管理面板。' : '新账号默认只有查看权限，管理员可为你分配更高权限。' }}</p>
+      <h1>{{ needsSetup ? '创建管理员账号' : (authMode === 'login' ? '登录面板' : '注册账号') }}</h1>
+      <p>{{ needsSetup ? '这是你的个人面板，首次使用请先创建管理员账号，之后用它管理你的服务器。'
+            : (authMode === 'login' ? '使用你的账号登录 VPS 管理面板。' : '新账号默认只有查看权限，管理员可为你分配更高权限。') }}</p>
       <form @submit.prevent="submitAuth">
         <label class="field">用户名
           <input class="input" v-model="authForm.username" required autocomplete="username" placeholder="3-64 位字母、数字、_ . -">
@@ -266,11 +293,11 @@ const app = createApp({
                  :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" placeholder="至少 8 位">
         </label>
         <div v-if="authError" class="form-error">{{ authError }}</div>
-        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (authMode === 'login' ? '登录' : '注册') }}</button>
+        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (needsSetup ? '创建管理员并进入面板' : (authMode === 'login' ? '登录' : '注册')) }}</button>
       </form>
-      <div class="auth-switch" v-if="authMode === 'login'">还没有账号？
+      <div class="auth-switch" v-if="!needsSetup && authMode === 'login'">还没有账号？
         <button @click="authMode = 'register'; authError = ''">注册</button></div>
-      <div class="auth-switch" v-else>已有账号？
+      <div class="auth-switch" v-else-if="!needsSetup">已有账号？
         <button @click="authMode = 'login'; authError = ''">去登录</button></div>
     </div>
   </div>
@@ -281,7 +308,9 @@ const app = createApp({
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <button class="btn" @click="refresh">↻ 刷新</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">用户管理</button>
-      <button class="btn" @click="toggleTheme">{{ theme === 'dark' ? '☀ 浅色' : '☾ 深色' }}</button>
+      <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" aria-label="切换主题">
+        <option v-for="t in THEMES" :key="t.id" :value="t.id">🎨 {{ t.label }}</option>
+      </select>
       <div v-if="user" class="user-chip">
         <span>{{ user.username }}</span>
         <span class="role-badge" :class="user.role">{{ ROLE_LABEL[user.role] }}</span>
@@ -389,8 +418,8 @@ const app = createApp({
       </section>
       <section class="panel">
         <div class="panel-head"><h2>实例信息</h2>
-          <span class="sub" v-if="history.source === 'simulated'">趋势为演示模拟数据</span>
-          <span class="sub" v-else-if="history.source === 'empty'">该时间范围暂无 Agent 采样记录</span>
+          <span class="sub" v-if="trend.source === 'simulated'">趋势为演示模拟数据</span>
+          <span class="sub" v-else-if="trend.source === 'empty'">该时间范围暂无 Agent 采样记录</span>
           <button v-if="canWrite" class="btn small" @click="openForm(detail)">编辑</button>
           <button v-if="canWrite" class="btn small" @click="rotateToken(detail)">重置 Token</button>
           <button v-if="canWrite" class="btn small danger" @click="removeServer(detail)">删除</button>
@@ -414,6 +443,17 @@ const app = createApp({
     <template v-else-if="view === 'users'">
       <div class="page-head"><div><h1>用户管理</h1>
         <p>新注册用户默认查看权限，管理员可在此分配角色。</p></div></div>
+      <section class="panel"><div class="panel-head"><h2>为他人创建查看账号</h2></div>
+        <form @submit.prevent="createViewer" style="display:flex;gap:12px;flex-wrap:wrap;padding:18px 20px;align-items:end">
+          <label class="field" style="flex:1;min-width:160px">用户名
+            <input class="input" v-model="newUser.username" required placeholder="3-64 位字母、数字、_ . -"></label>
+          <label class="field" style="flex:1;min-width:160px">初始密码
+            <input class="input" type="text" v-model="newUser.password" required minlength="8" placeholder="至少 8 位，创建后告诉对方"></label>
+          <button class="btn primary">创建查看账号</button>
+          <div v-if="newUserError" class="form-error" style="flex-basis:100%">{{ newUserError }}</div>
+          <p class="sub" style="flex-basis:100%;margin:0">该账号只能查看，不能修改或删除任何服务器。</p>
+        </form>
+      </section>
       <section class="panel">
         <table>
           <thead><tr><th>用户</th><th>角色</th><th>注册时间</th><th>分配权限</th></tr></thead>

@@ -452,16 +452,31 @@ class PersistentVpsProvider(VpsProvider):
 
             self.store.create_user(username, hash_password(password), "admin")
 
+    def has_admin(self) -> bool:
+        self.initialize()
+        try:
+            return any(u["role"] == "admin" for u in self.store.list_users())
+        except Exception:
+            return False
+
     def register_user(self, username: str, password: str):
-        """Register a new user. Role is always viewer, except the very first
-        user on a fresh install (no env-seeded admin) becomes admin so the
-        panel is not locked with nobody able to assign roles."""
+        """Register a new user. When the database has no admin yet, this
+        registration creates the owner/admin account (first-run setup);
+        afterwards every self-registered account is a viewer."""
         from backend.app.auth import hash_password
 
         with self._lock:
             self.initialize()
-            role = "admin" if self.store.count_users() == 0 else "viewer"
+            role = "viewer" if self.has_admin() else "admin"
             return self.store.create_user(username, hash_password(password), role)
+
+    def admin_create_user(self, username: str, password: str):
+        """Admin creates an account for someone else: always viewer-only."""
+        from backend.app.auth import hash_password
+
+        with self._lock:
+            self.initialize()
+            return self.store.create_user(username, hash_password(password), "viewer")
 
     def authenticate_user(self, username: str, password: str):
         from backend.app.auth import verify_password
