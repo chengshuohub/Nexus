@@ -116,7 +116,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     radial-gradient(40% 36% at 55% 96%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%);
   animation:aurora 24s ease-in-out infinite alternate;will-change:transform}
 @keyframes aurora{from{transform:translate(-2%,-1%) scale(1)}to{transform:translate(2%,2%) scale(1.07)}}
-.panel,.chart-card,.stat-card,.mini-card{animation:rise .5s ease both;transition:transform .25s ease,box-shadow .25s ease}
+.panel,.chart-card,.stat,.mini-card{animation:rise .5s ease both;transition:transform .25s ease,box-shadow .25s ease}
 .panel:hover,.chart-card:hover,.mini-card:hover{transform:translateY(-3px);box-shadow:0 18px 44px rgba(0,0,0,.18)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .meter span{transition:width .8s cubic-bezier(.22,1,.36,1)}
@@ -163,11 +163,11 @@ html[data-theme="terminal"] body{background:#000;font-family:ui-monospace,SFMono
 html[data-theme="terminal"] body::before{display:none}
 html[data-theme="bento"]{--bg:#17181c;--bg-soft:#1f2026;--card:#23242c;--card-border:rgba(255,255,255,.07);--text:#f4f4f5;--muted:#a1a1aa;--accent:#f59e0b;--accent-2:#ec4899;--radius:24px;--shadow:0 12px 32px rgba(0,0,0,.4)}
 html[data-theme="bento"] body{background:var(--bg)}
-html[data-theme="bento"] .stat-card:nth-child(1){background:linear-gradient(135deg,#312e81,#1e1b4b)}
-html[data-theme="bento"] .stat-card:nth-child(2){background:linear-gradient(135deg,#064e3b,#022c22)}
-html[data-theme="bento"] .stat-card:nth-child(3){background:linear-gradient(135deg,#7f1d1d,#450a0a)}
-html[data-theme="bento"] .stat-card:nth-child(4){background:linear-gradient(135deg,#78350f,#451a03)}
-html[data-theme="bento"] .stat-card:nth-child(5){background:linear-gradient(135deg,#701a75,#3b0764)}
+html[data-theme="bento"] .stat:nth-child(1){background:linear-gradient(135deg,#312e81,#1e1b4b)}
+html[data-theme="bento"] .stat:nth-child(2){background:linear-gradient(135deg,#064e3b,#022c22)}
+html[data-theme="bento"] .stat:nth-child(3){background:linear-gradient(135deg,#7f1d1d,#450a0a)}
+html[data-theme="bento"] .stat:nth-child(4){background:linear-gradient(135deg,#78350f,#451a03)}
+html[data-theme="bento"] .stat:nth-child(5){background:linear-gradient(135deg,#701a75,#3b0764)}
 html[data-theme="enterprise"]{--bg:#eef2f7;--bg-soft:#fff;--card:#fff;--card-border:#dbe3ee;--text:#0f2a4a;--muted:#5b7290;--accent:#f6821f;--accent-2:#2563eb;--radius:8px;--shadow:0 1px 4px rgba(15,42,74,.08)}
 html[data-theme="enterprise"] body{background:var(--bg)}
 html[data-theme="enterprise"] body::before{display:none}
@@ -182,7 +182,7 @@ html[data-theme="gradient"] body::before{display:none}
 html[data-theme="swiss"]{--bg:#f4f1ea;--bg-soft:#fbf9f4;--card:#fbf9f4;--card-border:#111;--text:#111;--muted:#555;--accent:#0038ff;--accent-2:#ff2a1a;--radius:0;--shadow:none}
 html[data-theme="swiss"] body{background:var(--bg)}
 html[data-theme="swiss"] body::before{display:none}
-html[data-theme="swiss"] .card,html[data-theme="swiss"] .stat-card,html[data-theme="swiss"] .topbar{border-width:1.5px}
+html[data-theme="swiss"] .panel,html[data-theme="swiss"] .stat,html[data-theme="swiss"] .topbar{border-width:1.5px}
 
 /* ===== structural layouts per theme ===== */
 /* E enterprise: left sidebar */
@@ -202,13 +202,13 @@ html[data-theme="bento"] .row-actions,html[data-theme="gradient"] .row-actions{j
 /* C terminal: dense scanline console */
 html[data-theme="terminal"] body{background-image:repeating-linear-gradient(0deg,rgba(0,255,140,.03) 0 1px,transparent 1px 3px)}
 html[data-theme="terminal"] h1,html[data-theme="terminal"] h2{text-transform:uppercase;letter-spacing:2px}
-html[data-theme="terminal"] .card,html[data-theme="terminal"] .stat-card,html[data-theme="terminal"] .topbar{border-style:dashed}
+html[data-theme="terminal"] .panel,html[data-theme="terminal"] .stat,html[data-theme="terminal"] .topbar{border-style:dashed}
 html[data-theme="terminal"] td,html[data-theme="terminal"] th{padding:8px 12px}
 html[data-theme="terminal"] .btn{border-radius:2px;text-transform:uppercase}
 /* H swiss: blueprint grid + editorial */
 html[data-theme="swiss"] body{background-image:linear-gradient(rgba(0,56,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,56,255,.07) 1px,transparent 1px);background-size:28px 28px}
 html[data-theme="swiss"] h1{font-size:44px;letter-spacing:-1px;text-transform:uppercase}
-html[data-theme="swiss"] .stat-value{font-variant-numeric:tabular-nums}
+html[data-theme="swiss"] .stat .value{font-variant-numeric:tabular-nums}
 html[data-theme="swiss"] .btn{border-radius:0;border:1.5px solid #111}
 html[data-theme="swiss"] th{text-transform:uppercase;letter-spacing:1.5px;border-bottom:2px solid #111}
 /* F neumorph: inset meters + soft buttons */
@@ -216,15 +216,15 @@ html[data-theme="neumorph"] .meter{box-shadow:inset 3px 3px 6px #c3c8de,inset -3
 html[data-theme="neumorph"] .btn{box-shadow:5px 5px 10px #c3c8de,-5px -5px 10px #fff;border:none}
 html[data-theme="neumorph"] .input{box-shadow:inset 4px 4px 8px #c3c8de,inset -4px -4px 8px #fff;border:none;background:#e6e9f5}
 /* B minimal: airy, hairlines */
-html[data-theme="minimal"] .card,html[data-theme="minimal"] .stat-card{box-shadow:none}
+html[data-theme="minimal"] .panel,html[data-theme="minimal"] .stat{box-shadow:none}
 html[data-theme="minimal"] h1{font-weight:600;letter-spacing:-.5px}
 html[data-theme="minimal"] td{padding:16px}
 html[data-theme="minimal"] tr:hover td{background:#fafbfc}
 /* A glass: glow accents */
-html[data-theme="glass"] .stat-value{text-shadow:0 0 24px rgba(56,189,248,.45)}
+html[data-theme="glass"] .stat .value{text-shadow:0 0 24px rgba(56,189,248,.45)}
 html[data-theme="glass"] .btn.primary{box-shadow:0 8px 28px rgba(56,189,248,.4)}
 html[data-theme="glass"] tr:hover td{background:rgba(56,189,248,.06)}
 /* G gradient: bold rounded */
 html[data-theme="gradient"] h1{color:#fff}
-html[data-theme="gradient"] .subtitle{color:rgba(255,255,255,.85)}
+html[data-theme="gradient"] .page-head p{color:rgba(255,255,255,.85)}
 html[data-theme="gradient"] .btn.primary{background:linear-gradient(135deg,#ec4899,#f59e0b);border:none;color:#fff}
