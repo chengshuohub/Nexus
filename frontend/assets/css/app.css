@@ -338,3 +338,4 @@ html[data-theme="enterprise"] .side-item{padding:12px 14px}
 .deploy-option small{display:block;color:var(--muted);margin-top:3px}
 .deploy-option input{margin-top:4px}
 html[data-theme="glass"] .topbar{background:rgba(10,18,40,.92)}
+.input:disabled{opacity:.55;background:rgba(127,140,170,.12);cursor:not-allowed}
