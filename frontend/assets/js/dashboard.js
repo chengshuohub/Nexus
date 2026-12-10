@@ -665,6 +665,8 @@ const app = createApp({
           <div><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') || '—' }}</div></div>
           <div><div class="k">备注</div><div class="v">{{ detail.notes || '—' }}</div></div>
           <div><div class="k">创建时间</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
+          <div><div class="k">到期时间</div><div class="v">{{ detail.expires_at ? expiryLabel(detail) : '未设置（编辑里填写）' }}</div></div>
+          <div><div class="k">价格</div><div class="v">{{ detail.price || '—' }}</div></div>
           <div><div class="k">主机名</div><div class="v">{{ info('hostname') }}</div></div>
           <div><div class="k">架构</div><div class="v">{{ info('arch') }}</div></div>
           <div><div class="k">内核</div><div class="v">{{ info('kernel') }}</div></div>
