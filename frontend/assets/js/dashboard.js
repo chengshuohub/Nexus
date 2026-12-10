@@ -174,6 +174,10 @@ const app = createApp({
     function regionLabel(region) {
       if (!region || region === "未知" || region === "本地") return t("local");
       const parts = region.split("·").map((x) => x.trim());
+      if (lang.value === "en") {
+        const city = parts[1] && parts[1] !== parts[0] ? " · " + parts[1] : "";
+        return flagFor(region) + " " + parts[0] + city;
+      }
       const countryZh = COUNTRY_ZH[parts[0]];
       const cityZh = parts[1] ? CITY_ZH[parts[1]] : "";
       if (countryZh) {
@@ -216,12 +220,12 @@ const app = createApp({
       "Nuremberg": "纽伦堡", "Falkenstein": "法尔肯施泰因", "Helsinki ": "赫尔辛基"
     };
     function datacenterLabel(region) {
-      if (!region || region === "未知") return "本机";
+      if (!region || region === "未知") return lang.value === "en" ? "Local" : "本机";
       const parts = region.split("·").map((x) => x.trim());
       if (parts.length <= 1) return "—";
       const city = parts.slice(1).join(" · ");
       const zh = CITY_ZH[city];
-      return zh ? city + "（" + zh + "）" : city;
+      return zh && lang.value !== "en" ? city + "（" + zh + "）" : city;
     }
     function flagFor(region) {
       if (!region) return "🌐";
