@@ -29,6 +29,8 @@ from backend.app.schemas import (
     HistoryResponse,
     Metrics,
     RegisterRequest,
+    PasswordChange,
+    PasswordReset,
     RoleUpdate,
     Server,
     ServerCreate,
@@ -127,7 +129,11 @@ async def security_and_auth(request: Request, call_next):
                 response = JSONResponse(status_code=401, content={"detail": "Login required"})
             elif request.url.path.startswith("/api/admin/") and user["role"] != "admin":
                 response = JSONResponse(status_code=403, content={"detail": "Admin role required"})
-            elif request.method not in ("GET", "HEAD") and user["role"] == "viewer":
+            elif (
+                request.method not in ("GET", "HEAD")
+                and user["role"] == "viewer"
+                and request.url.path != "/api/auth/password"
+            ):
                 response = JSONResponse(
                     status_code=403, content={"detail": "Viewer role is read-only"}
                 )
@@ -242,6 +248,25 @@ def admin_create_user(payload: RegisterRequest) -> UserOut:
     if user is None:
         raise HTTPException(status_code=409, detail="Username already exists")
     return _user_out(user)
+
+
+@app.put("/api/auth/password")
+def change_own_password(payload: PasswordChange, request: Request) -> dict:
+    current = getattr(request.state, "user", None)
+    if current is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if provider.authenticate_user(current["username"], payload.current_password) is None:
+        raise HTTPException(status_code=401, detail="Incorrect current password")
+    provider.set_user_password(current["id"], payload.new_password)
+    return {"ok": True}
+
+
+@app.put("/api/admin/users/{user_id}/password")
+def admin_reset_password(user_id: int, payload: PasswordReset) -> dict:
+    if provider.get_user_by_id(user_id) is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    provider.set_user_password(user_id, payload.new_password)
+    return {"ok": True}
 
 
 @app.get("/api/admin/users", response_model=list[UserOut])

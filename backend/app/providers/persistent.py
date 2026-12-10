@@ -500,6 +500,13 @@ class PersistentVpsProvider(VpsProvider):
             self.initialize()
             return self.store.set_user_role(user_id, role)
 
+    def set_user_password(self, user_id: int, password: str) -> bool:
+        from backend.app.auth import hash_password
+
+        with self._lock:
+            self.initialize()
+            return self.store.set_user_password(user_id, hash_password(password))
+
     def delete_user(self, user_id: int) -> bool:
         with self._lock:
             self.initialize()

@@ -409,6 +409,18 @@ class ServerDatabase:
         finally:
             connection.close()
 
+    def set_user_password(self, user_id: int, password_hash: str) -> bool:
+        connection = self._connect()
+        try:
+            with connection:
+                cursor = connection.execute(
+                    "UPDATE users SET password_hash = ? WHERE id = ?",
+                    (password_hash, user_id),
+                )
+                return cursor.rowcount == 1
+        finally:
+            connection.close()
+
     def delete_user(self, user_id: int) -> bool:
         connection = self._connect()
         try:

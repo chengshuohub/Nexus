@@ -285,6 +285,14 @@ class SQLAlchemyServerProvider:
             row.role = role
             return True
 
+    def set_user_password(self, user_id: int, password_hash: str) -> bool:
+        with self._factory().begin() as session:
+            row = session.get(UserRecord, user_id)
+            if row is None:
+                return False
+            row.password_hash = password_hash
+            return True
+
     def delete_user(self, user_id: int) -> bool:
         with self._factory().begin() as session:
             row = session.get(UserRecord, user_id)

@@ -186,6 +186,24 @@ const app = createApp({
         await loadUsers();
       } catch (error) { newUserError.value = error.message; }
     }
+    async function changeMyPassword() {
+      const current = prompt("请输入当前密码");
+      if (!current) return;
+      const next = prompt("请输入新密码（至少 8 位）");
+      if (!next) return;
+      try {
+        await VpsApi.changePassword(current, next);
+        showToast("密码已修改，下次登录请使用新密码");
+      } catch (error) { showToast(error.message); }
+    }
+    async function resetUserPassword(target) {
+      const next = prompt("为 " + target.username + " 设置新密码（至少 8 位）");
+      if (!next) return;
+      try {
+        await VpsApi.adminResetPassword(target.id, next);
+        showToast("已重置 " + target.username + " 的密码");
+      } catch (error) { showToast(error.message); }
+    }
     async function removeUser(target) {
       if (!confirm("确定删除账号 " + target.username + " 吗？")) return;
       try {
@@ -275,7 +293,7 @@ const app = createApp({
       formError, deployCommand, canWrite, isAdmin, filtered,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, removeUser, openForm, submitForm, removeServer, rotateToken, refresh
+      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `

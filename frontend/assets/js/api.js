@@ -85,6 +85,10 @@ window.VpsApi = (() => {
     adminUsers: () => get("/api/admin/users"),
     adminCreateUser: (username, password) => send("/api/admin/users", "POST", { username, password }),
     adminDeleteUser: (id) => send(`/api/admin/users/${id}`, "DELETE"),
+    changePassword: (current, next) => send("/api/auth/password", "PUT",
+      { current_password: current, new_password: next }),
+    adminResetPassword: (id, next) => send(`/api/admin/users/${id}/password`, "PUT",
+      { new_password: next }),
     setUserRole: (id, role) => send(`/api/admin/users/${id}/role`, "PUT", { role })
   };
 })();
