@@ -228,3 +228,61 @@ html[data-theme="glass"] tr:hover td{background:rgba(56,189,248,.06)}
 html[data-theme="gradient"] h1{color:#fff}
 html[data-theme="gradient"] .page-head p{color:rgba(255,255,255,.85)}
 html[data-theme="gradient"] .btn.primary{background:linear-gradient(135deg,#ec4899,#f59e0b);border:none;color:#fff}
+
+/* ===== independent layouts: each theme is its own frontend ===== */
+/* 深色玻璃: floating pill nav + centered hero */
+html[data-theme="glass"] .topbar{border-radius:999px;position:sticky;top:14px;z-index:30}
+html[data-theme="glass"] .page-head{text-align:center;margin:34px 0 8px}
+html[data-theme="glass"] .stats{grid-template-columns:repeat(5,1fr)}
+html[data-theme="glass"] .stat{text-align:center;border-radius:22px}
+html[data-theme="glass"] .panel{border-radius:22px}
+/* 浅色极简: narrow reading column, no boxes */
+html[data-theme="minimal"] .shell{max-width:980px}
+html[data-theme="minimal"] .topbar{border:none;box-shadow:none;background:transparent;padding:10px 0}
+html[data-theme="minimal"] .stats{grid-template-columns:repeat(5,1fr);gap:0;border-top:1px solid var(--card-border);border-bottom:1px solid var(--card-border)}
+html[data-theme="minimal"] .stat{border:none;border-radius:0;box-shadow:none;background:transparent}
+html[data-theme="minimal"] .panel{border:none;box-shadow:none;background:transparent;padding:0}
+html[data-theme="minimal"] .chart-card{border:none;box-shadow:none;background:transparent}
+/* 终端黑客: full-bleed console, nav at bottom */
+html[data-theme="terminal"] .shell{max-width:none;padding:14px 18px 90px}
+html[data-theme="terminal"] .topbar{position:fixed;left:0;right:0;bottom:0;z-index:30;border-radius:0;border-top:1px dashed var(--card-border);background:#000}
+html[data-theme="terminal"] .stats{grid-template-columns:repeat(5,1fr);gap:8px}
+html[data-theme="terminal"] .stat,html[data-theme="terminal"] .panel,html[data-theme="terminal"] .chart-card{border-radius:0}
+html[data-theme="terminal"] .page-head h1::before{content:"> "}
+html[data-theme="terminal"] .page-head h1::after{content:"_";animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+/* Bento: asymmetric bento stats */
+html[data-theme="bento"] .stats{grid-template-columns:2fr 1fr 1fr 1fr 1.4fr;gap:14px}
+html[data-theme="bento"] .stat{min-height:128px;display:flex;flex-direction:column;justify-content:flex-end}
+html[data-theme="bento"] .stat .value{font-size:42px}
+html[data-theme="bento"] .topbar{border-radius:24px}
+html[data-theme="bento"] .page-head h1{font-size:34px}
+/* 企业后台: sidebar already; compact dense content */
+html[data-theme="enterprise"] .stats{grid-template-columns:repeat(5,1fr);gap:12px}
+html[data-theme="enterprise"] .stat{padding:14px 16px}
+html[data-theme="enterprise"] .page-head h1{font-size:24px}
+html[data-theme="enterprise"] td,html[data-theme="enterprise"] th{padding:10px 14px}
+/* 拟态柔和: centered soft column, pill everything */
+html[data-theme="neumorph"] .shell{max-width:1080px}
+html[data-theme="neumorph"] .topbar{border-radius:999px;border:none}
+html[data-theme="neumorph"] .page-head{text-align:center}
+html[data-theme="neumorph"] .stat,html[data-theme="neumorph"] .panel,html[data-theme="neumorph"] .chart-card{border:none;border-radius:28px}
+html[data-theme="neumorph"] .btn{border-radius:999px}
+html[data-theme="neumorph"] td{border-bottom:none}
+/* 渐变活力: hero title left, floating white sheets */
+html[data-theme="gradient"] .topbar{background:rgba(255,255,255,.16);border:none;color:#fff;border-radius:20px}
+html[data-theme="gradient"] .topbar .btn,html[data-theme="gradient"] .topbar select{background:rgba(255,255,255,.2);color:#fff;border:none}
+html[data-theme="gradient"] .page-head h1{font-size:40px}
+html[data-theme="gradient"] .stat{border:none}
+html[data-theme="gradient"] .panel{border:none;border-radius:24px}
+/* 瑞士蓝图: editorial, title block with rule */
+html[data-theme="swiss"] .shell{max-width:1280px}
+html[data-theme="swiss"] .topbar{border:none;border-bottom:3px solid #111;border-radius:0;background:transparent;box-shadow:none;padding:12px 0}
+html[data-theme="swiss"] .page-head{border-bottom:1px solid #111;padding-bottom:14px}
+html[data-theme="swiss"] .stats{gap:0;border:1.5px solid #111}
+html[data-theme="swiss"] .stat{border:none;border-right:1px solid #111;border-radius:0;box-shadow:none}
+html[data-theme="swiss"] .stat:last-child{border-right:none}
+html[data-theme="swiss"] .panel,html[data-theme="swiss"] .chart-card{box-shadow:none}
+@media (max-width:900px){
+  html[data-theme="glass"] .stats,html[data-theme="minimal"] .stats,html[data-theme="terminal"] .stats,html[data-theme="bento"] .stats,html[data-theme="enterprise"] .stats{grid-template-columns:repeat(2,1fr)}
+}

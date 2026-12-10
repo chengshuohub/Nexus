@@ -17,17 +17,13 @@ const app = createApp({
     const authError = ref("");
     const authBusy = ref(false);
     const THEMES = [
-      { id: "glass", label: "A 深色玻璃" }, { id: "minimal", label: "B 浅色极简" },
-      { id: "terminal", label: "C 终端黑客" }, { id: "bento", label: "D Bento 卡片" },
-      { id: "enterprise", label: "E 企业后台" }, { id: "neumorph", label: "F 拟态柔和" },
-      { id: "gradient", label: "G 渐变活力" }, { id: "swiss", label: "H 瑞士蓝图" },
-      { id: "midnight", label: "深空" }, { id: "light", label: "云白" },
-      { id: "ocean", label: "海洋" }, { id: "forest", label: "森林" },
-      { id: "sunset", label: "落日" }, { id: "violet", label: "紫罗兰" },
-      { id: "rose", label: "玫瑰" }, { id: "graphite", label: "石墨" }
+      { id: "glass", label: "深色玻璃" }, { id: "minimal", label: "浅色极简" },
+      { id: "terminal", label: "终端黑客" }, { id: "bento", label: "Bento 卡片" },
+      { id: "enterprise", label: "企业后台" }, { id: "neumorph", label: "拟态柔和" },
+      { id: "gradient", label: "渐变活力" }, { id: "swiss", label: "瑞士蓝图" }
     ];
     const savedTheme = localStorage.getItem("vps-panel-theme");
-    const theme = ref(THEMES.some((x) => x.id === savedTheme) ? savedTheme : "midnight");
+    const theme = ref(THEMES.some((x) => x.id === savedTheme) ? savedTheme : "glass");
 
     const view = ref("dashboard"); // dashboard | detail | users
     const summary = ref({ total_servers: 0, online_servers: 0, offline_servers: 0, average_cpu_percent: 0 });
