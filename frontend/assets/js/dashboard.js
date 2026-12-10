@@ -972,19 +972,19 @@ const app = createApp({
           <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
           <div><div class="k">机房位置</div><div class="v">🏢 {{ datacenterLabel(detail.region) }}</div></div>
           <div><div class="k">区域</div><div class="v">{{ detail.region ? regionLabel(detail.region) : '—' }}</div></div>
-          <div><div class="k">服务商</div><div class="v">{{ detail.provider || '—' }}</div></div>
+          <div v-if="detail.provider"><div class="k">服务商</div><div class="v">{{ detail.provider }}</div></div>
           <div><div class="k">操作系统</div><div class="v">{{ detail.operating_system || '等待 Agent 上报' }}</div></div>
           <div><div class="k">CPU 型号</div><div class="v">{{ detail.cpu_model || '等待 Agent 上报' }}</div></div>
           <div><div class="k">运行时间</div><div class="v">{{ detail.uptime }}</div></div>
-          <div><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') || '—' }}</div></div>
-          <div><div class="k">备注</div><div class="v">{{ detail.notes || '—' }}</div></div>
+          <div v-if="detail.tags.length"><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') }}</div></div>
+          <div v-if="detail.notes"><div class="k">备注</div><div class="v">{{ detail.notes }}</div></div>
           <div><div class="k">创建时间</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
-          <div><div class="k">到期时间</div><div class="v">{{ detail.expires_at ? expiryLabel(detail) : '未设置（编辑里填写）' }}</div></div>
-          <div><div class="k">价格</div><div class="v">{{ detail.price || '—' }}</div></div>
+          <div v-if="detail.expires_at"><div class="k">到期时间</div><div class="v">{{ expiryLabel(detail) }}</div></div>
+          <div v-if="detail.price"><div class="k">价格</div><div class="v">{{ detail.price }}</div></div>
           <div><div class="k">主机名</div><div class="v">{{ info('hostname') }}</div></div>
           <div><div class="k">架构</div><div class="v">{{ info('arch') }}</div></div>
           <div><div class="k">内核</div><div class="v">{{ info('kernel') }}</div></div>
-          <div><div class="k">网卡</div><div class="v">{{ (detail.agent_info && detail.agent_info.interfaces || []).join(', ') || '—' }}</div></div>
+          <div v-if="detail.agent_info && detail.agent_info.interfaces && detail.agent_info.interfaces.length"><div class="k">网卡</div><div class="v">{{ detail.agent_info.interfaces.join(', ') }}</div></div>
           <div><div class="k">Python</div><div class="v">{{ info('python') }}</div></div>
           <div><div class="k">数据采集于</div><div class="v">{{ fmtDate(detail.metrics.collected_at) }}</div></div>
         </div>

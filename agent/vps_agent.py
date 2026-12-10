@@ -303,6 +303,12 @@ def _extra_info(received, sent):
         info["interfaces"] = interfaces[:12]
     except OSError:
         pass
+    if not info.get("interfaces") and sys.platform == "darwin":
+        try:
+            out = subprocess.check_output(["ifconfig", "-l"], text=True, timeout=3)
+            info["interfaces"] = [n for n in out.split() if n != "lo0"][:12]
+        except Exception:
+            pass
     return info
 
 
