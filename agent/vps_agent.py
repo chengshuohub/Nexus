@@ -264,7 +264,7 @@ def collect(previous_cpu=None, previous_network=None, elapsed=0):
 def send(payload):
     url = os.environ["VPS_PANEL_URL"].rstrip("/") + "/api/agents/heartbeat"
     request = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
+        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "User-Agent": "VPS-Agent/0.2"}
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for attempt in range(2):
