@@ -491,7 +491,16 @@ class PersistentVpsProvider(VpsProvider):
         self.initialize()
         return self.store.list_users()
 
+    def get_user_by_id(self, user_id: int):
+        self.initialize()
+        return self.store.get_user_by_id(user_id)
+
     def set_user_role(self, user_id: int, role: str) -> bool:
         with self._lock:
             self.initialize()
             return self.store.set_user_role(user_id, role)
+
+    def delete_user(self, user_id: int) -> bool:
+        with self._lock:
+            self.initialize()
+            return self.store.delete_user(user_id)

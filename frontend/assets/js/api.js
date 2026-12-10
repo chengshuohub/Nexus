@@ -17,7 +17,9 @@ window.VpsApi = (() => {
         ? "用户名或密码不正确，请重试"
         : "登录已过期，请重新登录";
     }
-    if (status === 403) return "你的账号没有权限做这个操作";
+    if (status === 403) return detail.includes("Registration")
+        ? "注册已关闭，账号由管理员创建"
+        : "你的账号没有权限做这个操作";
     if (status === 404) return "要找的内容不存在，可能已被删除";
     if (status === 409) {
       return detail.includes("Username")
@@ -82,6 +84,7 @@ window.VpsApi = (() => {
     history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
     adminUsers: () => get("/api/admin/users"),
     adminCreateUser: (username, password) => send("/api/admin/users", "POST", { username, password }),
+    adminDeleteUser: (id) => send(`/api/admin/users/${id}`, "DELETE"),
     setUserRole: (id, role) => send(`/api/admin/users/${id}/role`, "PUT", { role })
   };
 })();

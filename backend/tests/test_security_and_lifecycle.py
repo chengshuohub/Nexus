@@ -64,14 +64,21 @@ def test_oauth2_register_login_and_roles(monkeypatch) -> None:
     response = heartbeat(client, "missing", "whatever")
     assert response.status_code == 401
     assert "Agent token" in response.json()["detail"]
-    # Registering always yields the viewer role.
-    registered = client.post(
-        "/api/auth/register", json={"username": "alice", "password": "alice-pass-123"}
-    )
-    assert registered.status_code == 201
-    assert registered.json()["role"] == "viewer"
+    # Admin exists: self-registration is closed, only admin creates accounts.
     assert client.post(
         "/api/auth/register", json={"username": "alice", "password": "alice-pass-123"}
+    ).status_code == 403
+    admin_token = login(client, "admin", "admin-secret-123").json()["access_token"]
+    admin = {"Authorization": "Bearer " + admin_token}
+    created = client.post(
+        "/api/admin/users", headers=admin,
+        json={"username": "alice", "password": "alice-pass-123"},
+    )
+    assert created.status_code == 201
+    assert created.json()["role"] == "viewer" and created.json()["is_admin"] is False
+    assert client.post(
+        "/api/admin/users", headers=admin,
+        json={"username": "alice", "password": "alice-pass-123"},
     ).status_code == 409
     # Wrong password rejected, correct password issues a bearer token.
     assert login(client, "alice", "wrong-password").status_code == 401
@@ -84,8 +91,6 @@ def test_oauth2_register_login_and_roles(monkeypatch) -> None:
     ).status_code == 403
     assert client.get("/api/admin/users", headers=viewer).status_code == 403
     # Admin can promote alice to operator; the same token then gains write access.
-    admin_token = login(client, "admin", "admin-secret-123").json()["access_token"]
-    admin = {"Authorization": "Bearer " + admin_token}
     users = client.get("/api/admin/users", headers=admin).json()
     alice_id = next(u["id"] for u in users if u["username"] == "alice")
     promoted = client.put(
@@ -96,6 +101,11 @@ def test_oauth2_register_login_and_roles(monkeypatch) -> None:
     assert client.post(
         "/api/servers", json={"name": "op-server", "host": "203.0.113.9"}, headers=viewer
     ).status_code == 201
+    # Admin can delete accounts, but not itself.
+    admin_id = next(u["id"] for u in users if u["username"] == "admin")
+    assert client.delete(f"/api/admin/users/{admin_id}", headers=admin).status_code == 400
+    assert client.delete(f"/api/admin/users/{alice_id}", headers=admin).status_code == 200
+    assert client.get("/api/servers", headers=viewer).status_code == 401
 
 
 def test_security_headers_present() -> None:

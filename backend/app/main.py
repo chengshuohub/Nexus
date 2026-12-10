@@ -175,6 +175,7 @@ def health() -> dict:
 def _user_out(user: dict) -> UserOut:
     return UserOut(
         id=user["id"], username=user["username"], role=user["role"],
+        is_admin=user["role"] == "admin",
         created_at=str(user.get("created_at", "")),
     )
 
@@ -195,6 +196,8 @@ def register(payload: RegisterRequest, request: Request) -> UserOut:
     client = request.client.host if request.client else "unknown"
     if not _login_limiter.allow("register:" + client):
         raise HTTPException(status_code=429, detail="Too many attempts, try later")
+    if hasattr(provider, "has_admin") and provider.has_admin():
+        raise HTTPException(status_code=403, detail="Registration is closed")
     user = provider.register_user(payload.username.strip(), payload.password)
     if user is None:
         raise HTTPException(status_code=409, detail="Username already exists")
@@ -244,6 +247,22 @@ def admin_create_user(payload: RegisterRequest) -> UserOut:
 @app.get("/api/admin/users", response_model=list[UserOut])
 def admin_list_users() -> list[UserOut]:
     return [_user_out(user) for user in provider.list_users()]
+
+
+@app.delete("/api/admin/users/{user_id}")
+def admin_delete_user(user_id: int, request: Request) -> dict:
+    current = getattr(request.state, "user", None)
+    if current and current["id"] == user_id:
+        raise HTTPException(status_code=400, detail="Cannot delete yourself")
+    target = provider.get_user_by_id(user_id) if hasattr(provider, "get_user_by_id") else None
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target["role"] == "admin" and sum(
+        1 for u in provider.list_users() if u["role"] == "admin"
+    ) <= 1:
+        raise HTTPException(status_code=400, detail="Cannot delete the last admin")
+    provider.delete_user(user_id)
+    return {"ok": True}
 
 
 @app.put("/api/admin/users/{user_id}/role", response_model=UserOut)

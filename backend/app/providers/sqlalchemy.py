@@ -285,6 +285,14 @@ class SQLAlchemyServerProvider:
             row.role = role
             return True
 
+    def delete_user(self, user_id: int) -> bool:
+        with self._factory().begin() as session:
+            row = session.get(UserRecord, user_id)
+            if row is None:
+                return False
+            session.delete(row)
+            return True
+
     def count_users(self) -> int:
         with self._session() as session:
             return session.scalar(select(func.count()).select_from(UserRecord)) or 0

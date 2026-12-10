@@ -409,6 +409,15 @@ class ServerDatabase:
         finally:
             connection.close()
 
+    def delete_user(self, user_id: int) -> bool:
+        connection = self._connect()
+        try:
+            with connection:
+                cursor = connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+                return cursor.rowcount == 1
+        finally:
+            connection.close()
+
     def count_users(self) -> int:
         connection = self._connect()
         try:

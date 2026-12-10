@@ -140,10 +140,6 @@ const app = createApp({
           view.value = "dashboard";
           await loadDashboard();
           showToast("管理员账号创建成功，欢迎使用");
-        } else if (authMode.value === "register") {
-          await VpsApi.register(authForm.username.trim(), authForm.password);
-          showToast("注册成功，默认查看权限，请登录");
-          authMode.value = "login";
         } else {
           user.value = await VpsApi.login(authForm.username.trim(), authForm.password);
           authForm.password = "";
@@ -189,6 +185,14 @@ const app = createApp({
         newUser.username = ""; newUser.password = "";
         await loadUsers();
       } catch (error) { newUserError.value = error.message; }
+    }
+    async function removeUser(target) {
+      if (!confirm("确定删除账号 " + target.username + " 吗？")) return;
+      try {
+        await VpsApi.adminDeleteUser(target.id);
+        showToast("已删除账号 " + target.username);
+        await loadUsers();
+      } catch (error) { showToast(error.message); }
     }
     async function changeRole(target, role) {
       try {
@@ -271,7 +275,7 @@ const app = createApp({
       formError, deployCommand, canWrite, isAdmin, filtered,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, openForm, submitForm, removeServer, rotateToken, refresh
+      changeRange, changeRole, createViewer, removeUser, openForm, submitForm, removeServer, rotateToken, refresh
     };
   },
   template: `
@@ -281,9 +285,9 @@ const app = createApp({
     <div class="auth-card">
       <div class="brand"><span class="brand-mark">N</span>
         <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
-      <h1>{{ needsSetup ? '创建管理员账号' : (authMode === 'login' ? '登录面板' : '注册账号') }}</h1>
-      <p>{{ needsSetup ? '这是你的个人面板，首次使用请先创建管理员账号，之后用它管理你的服务器。'
-            : (authMode === 'login' ? '使用你的账号登录 VPS 管理面板。' : '新账号默认只有查看权限，管理员可为你分配更高权限。') }}</p>
+      <h1>{{ needsSetup ? '创建管理员账号' : '登录面板' }}</h1>
+      <p>{{ needsSetup ? '数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。'
+            : '使用你的账号登录 VPS 管理面板。账号由管理员创建，如需账号请联系管理员。' }}</p>
       <form @submit.prevent="submitAuth">
         <label class="field">用户名
           <input class="input" v-model="authForm.username" required autocomplete="username" placeholder="3-64 位字母、数字、_ . -">
@@ -293,12 +297,8 @@ const app = createApp({
                  :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" placeholder="至少 8 位">
         </label>
         <div v-if="authError" class="form-error">{{ authError }}</div>
-        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (needsSetup ? '创建管理员并进入面板' : (authMode === 'login' ? '登录' : '注册')) }}</button>
+        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (needsSetup ? '创建管理员并进入面板' : '登录') }}</button>
       </form>
-      <div class="auth-switch" v-if="!needsSetup && authMode === 'login'">还没有账号？
-        <button @click="authMode = 'register'; authError = ''">注册</button></div>
-      <div class="auth-switch" v-else-if="!needsSetup">已有账号？
-        <button @click="authMode = 'login'; authError = ''">去登录</button></div>
     </div>
   </div>
 

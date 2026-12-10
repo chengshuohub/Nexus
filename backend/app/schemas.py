@@ -140,6 +140,7 @@ class UserOut(BaseModel):
     id: int
     username: str
     role: Literal["viewer", "operator", "admin"]
+    is_admin: bool = False  # derived from role == "admin"
     created_at: str = ""
 
 
