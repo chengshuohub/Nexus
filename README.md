@@ -1,8 +1,8 @@
 # Nexus
 
-> 个人服务器监控面板 —— 八套主题、OAuth2 账号、Agent 心跳、告警与流量统计。
+> 服务器监控面板 —— 八套主题、OAuth2 账号、Agent 心跳、告警与流量统计。
 
-个人 VPS 监控管理面板：Agent 心跳上报真实指标，浏览器里管理全部服务器。后端 Python + FastAPI，前端 Vue 3（本地 vendored，无构建步骤）。Agent 不使用 SSH，不保存密码或私钥。
+VPS 监控管理面板：Agent 心跳上报真实指标，浏览器里管理全部服务器。后端 Python + FastAPI，前端 Vue 3（本地 vendored，无构建步骤）。Agent 不使用 SSH，不保存密码或私钥。
 
 ## 功能一览
 
@@ -111,7 +111,7 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 应用启动时会在项目目录下创建 `data/servers.sqlite3`。已有服务器记录会保留；演示数据仅在 `VPS_PANEL_SEED_DEMO=1` 且首次初始化、服务器表为空时导入。项目使用 Python 内置 `sqlite3`，无需额外数据库依赖。
 
-如环境中尚未安装依赖，请先按你的环境管理流程安装 `requirements.txt` 中的依赖；本项目不会自行安装软件。
+如环境中尚未安装依赖，请先按环境管理流程安装 `requirements.txt` 中的依赖；本项目不会自行安装软件。
 
 通过 `VPS_PANEL_DB_PROVIDER` 选择持久化 Provider；默认值为 `sqlite`，因此未设置变量时 FastAPI 继续使用项目内的 SQLite 数据库。仅在明确准备使用 MySQL 时设置为 `mysql`。MySQL 连接参数来自 `VPS_PANEL_DB_USER`、`VPS_PANEL_DB_PASSWORD`，以及可选的 `VPS_PANEL_DB_HOST`、`VPS_PANEL_DB_PORT`、`VPS_PANEL_DB_NAME`。不要将密码写入源码、配置文件或日志。MySQL Provider 不会自动创建表、写入演示服务器或执行 Alembic；请单独评估和运行迁移。本项目不在 Provider 初始化时迁移 SQLite 数据。
 
