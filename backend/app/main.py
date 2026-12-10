@@ -161,6 +161,16 @@ def index() -> FileResponse:
     return FileResponse(str(FRONTEND_DIR / "index.html"))
 
 
+@app.get("/agent/vps_agent.py", include_in_schema=False)
+def download_agent() -> FileResponse:
+    """Serve the Agent script so target servers can one-line install it."""
+    return FileResponse(
+        str(PROJECT_ROOT / "agent" / "vps_agent.py"),
+        media_type="text/x-python",
+        filename="vps_agent.py",
+    )
+
+
 @app.get("/servers/{server_id}", include_in_schema=False)
 def server_detail_page(server_id: str) -> FileResponse:
     """Serve the detail shell; the page fetches and validates the server ID."""
