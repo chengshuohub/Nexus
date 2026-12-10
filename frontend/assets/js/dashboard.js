@@ -5,7 +5,7 @@ const { createApp, ref, reactive, computed, onMounted, onUnmounted } = Vue;
 
 const I18N = {
   zh: {
-    overview:"总览", servers:"服务器", usersAudit:"用户与审计", refresh:"刷新", userMgmt:"用户管理",
+    overview:"总览", servers:"服务器", usersAudit:"用户与审计", refresh:"刷新", userMgmt:"用户管理", navMonitors:"监控",
     logout:"退出", dashboard:"服务器总览", dashboardSub:"监控你的基础设施运行状态与资源使用情况。",
     total:"服务器总数", onlineServers:"在线服务器", offlineServers:"离线服务器", expiring:"14 天内到期",
     avgCpu:"平均 CPU 使用率", trend:"全部服务器趋势（24h）", trendLegend:"紫=平均 CPU% · 蓝=下载 MB/s · 绿=上传 MB/s",
@@ -79,7 +79,7 @@ const I18N = {
 
   },
   en: {
-    overview:"Overview", servers:"Servers", usersAudit:"Users & Audit", refresh:"Refresh", userMgmt:"Users",
+    overview:"Overview", servers:"Servers", usersAudit:"Users & Audit", refresh:"Refresh", userMgmt:"Users", navMonitors:"Monitors",
     logout:"Log out", dashboard:"Server Overview", dashboardSub:"Monitor your infrastructure status and resource usage.",
     total:"Total Servers", onlineServers:"Online", offlineServers:"Offline", expiring:"Expiring in 14 days",
     avgCpu:"Average CPU", trend:"All Servers Trend (24h)", trendLegend:"Purple=avg CPU% · Blue=download MB/s · Green=upload MB/s",
@@ -506,6 +506,9 @@ const app = createApp({
       summary.value = sum;
       servers.value = list;
       try { dashTrend.value = await VpsApi.dashboardTrend(); } catch (_) { dashTrend.value = []; }
+      updatedAt.value = new Date().toLocaleTimeString(lang.value === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    async function loadMonitors() {
       try { monitors.value = await VpsApi.monitors(); } catch (_) { monitors.value = []; }
       try { pingChecks.value = await VpsApi.pingChecks(); } catch (_) { pingChecks.value = []; }
       updatedAt.value = new Date().toLocaleTimeString(lang.value === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -577,14 +580,14 @@ const app = createApp({
           interval_minutes: Number(monitorForm.interval_minutes) || 5 });
         monitorForm.name = ""; monitorForm.target = "";
         showToast(t("toastMonitorAdded"));
-        await loadDashboard();
+        await loadMonitors();
       } catch (error) { showToast(error.message); }
     }
     async function removeMonitor(monitor) {
       try {
         await VpsApi.deleteMonitor(monitor.id);
         showToast(t("toastMonitorDeleted"));
-        await loadDashboard();
+        await loadMonitors();
       } catch (error) { showToast(error.message); }
     }
     async function addPingCheck() {
@@ -594,14 +597,14 @@ const app = createApp({
           period_minutes: Number(pingForm.period_minutes) || 60 });
         pingForm.name = "";
         showToast(t("toastPingAdded"));
-        await loadDashboard();
+        await loadMonitors();
       } catch (error) { showToast(error.message); }
     }
     async function removePingCheck(check) {
       try {
         await VpsApi.deletePingCheck(check.id);
         showToast(t("toastPingDeleted"));
-        await loadDashboard();
+        await loadMonitors();
       } catch (error) { showToast(error.message); }
     }
     async function copyPingUrl(check) {
@@ -614,6 +617,7 @@ const app = createApp({
       try {
         if (view.value === "detail" && detail.value) await loadDetail(detail.value.id);
         else if (view.value === "users") await loadUsers();
+        else if (view.value === "monitors") await loadMonitors();
         else await loadDashboard();
       } catch (error) { showToast(error.message); }
     }
@@ -796,6 +800,12 @@ const app = createApp({
       view.value = "dashboard";
       history.replaceState(null, "", "/");
       loadDashboard().catch((e) => showToast(e.message));
+    }
+    function openMonitors() {
+      if (view.value === "monitors") { backToDashboard(); return; }
+      view.value = "monitors";
+      history.replaceState(null, "", "/");
+      loadMonitors().catch((e) => showToast(e.message));
     }
     function openUsers() {
       view.value = "users";
@@ -1000,7 +1010,7 @@ const app = createApp({
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount, groupMode, setGroupMode, grouped, upgradeAgent,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
-      THEMES, setTheme, effectiveTheme, renderMarkdown, dragId, dragOverId, onDragStart, onDragOver, onDrop, onDragEnd, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
+      THEMES, setTheme, effectiveTheme, renderMarkdown, dragId, dragOverId, onDragStart, onDragOver, onDrop, onDragEnd, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers, openMonitors,
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
       startTotpBind, confirmTotpBind, unbindTotp, totpQrSvg, createApiToken, revokeApiToken, exportHistoryCsv,
@@ -1075,11 +1085,13 @@ const app = createApp({
       <nav v-if="effectiveTheme === 'enterprise'" class="side-menu">
         <button class="side-item" :class="{active: view === 'dashboard'}" @click="backToDashboard">{{ t('overview') }}</button>
         <button class="side-item" :class="{active: view === 'detail'}" @click="backToDashboard">{{ t('servers') }}</button>
+        <button class="side-item" :class="{active: view === 'monitors'}" @click="openMonitors">{{ t('navMonitors') }}</button>
         <button v-if="isAdmin" class="side-item" :class="{active: view === 'users'}" @click="openUsers">{{ t('usersAudit') }}</button>
       </nav>
       <a v-if="versionInfo && versionInfo.update_available" class="btn update-badge"
          :href="versionInfo.release_url" target="_blank" rel="noopener">⬆ {{ t('updateAvailable', {v: versionInfo.latest_version}) }}</a>
       <button class="btn" @click="refresh">↻ {{ t('refresh') }}</button>
+      <button class="btn" :class="{active: view === 'monitors'}" @click="openMonitors">{{ t('navMonitors') }}</button>
       <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">{{ t('userMgmt') }}</button>
       <select class="input" style="width:auto;padding:8px 10px" :value="theme" @change="setTheme($event.target.value)" :aria-label="t('switchTheme')">
         <option v-for="th in THEMES" :key="th.id" :value="th.id">🎨 {{ t('theme_' + th.id) }}</option>
@@ -1265,6 +1277,15 @@ const app = createApp({
         </div>
       </section>
 
+      <div class="footer-note"><span>{{ t('footer') }}</span><span>{{ t('updated') }} {{ updatedAt }}</span></div>
+    </template>
+
+    <!-- monitors -->
+    <template v-else-if="view === 'monitors'">
+      <div class="page-head">
+        <button class="btn" @click="backToDashboard">{{ t('back') }}</button>
+        <div><h1>{{ t('navMonitors') }}</h1></div>
+      </div>
       <section class="panel" style="margin-top:16px">
         <div class="panel-head"><h2>{{ t('monitors') }}</h2></div>
         <div v-if="!monitors.length" class="empty">{{ t('monitorEmpty') }}</div>
