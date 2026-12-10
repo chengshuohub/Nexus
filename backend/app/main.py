@@ -36,6 +36,7 @@ from backend.app.schemas import (
     PingCheckOut,
     RegisterRequest,
     AgentTokenRotateRequest,
+    AlertSettingsRequest,
     ApiTokenCreateRequest,
     TotpDisableRequest,
     TotpEnableRequest,
@@ -559,6 +560,35 @@ def test_alert() -> dict:
     return {"ok": True}
 
 
+@app.get("/api/admin/alert-settings")
+def get_alert_settings() -> dict:
+    """Effective alert config (panel settings over env fallback).
+
+    Admin-only via the /api/admin/ middleware rule; the SMTP password
+    is reported only as has_smtp_password, never in plaintext.
+    """
+    from backend.app.alerts import public_alert_settings
+
+    return public_alert_settings(provider)
+
+
+@app.put("/api/admin/alert-settings")
+def put_alert_settings(payload: AlertSettingsRequest, request: Request) -> dict:
+    from backend.app.alerts import save_alert_settings
+
+    result = save_alert_settings(provider, payload.model_dump(exclude_unset=True))
+    _audit(request, "修改告警设置", "")
+    return result
+
+
+@app.post("/api/admin/alert-settings/test")
+def test_alert_settings() -> dict:
+    """Send a test alert to every configured channel; per-channel result."""
+    from backend.app.alerts import send_test_alert
+
+    return {"results": send_test_alert(provider)}
+
+
 @app.get("/api/admin/backup")
 def admin_backup() -> dict:
     """Export servers, users (no password hashes) and audit log as JSON."""
@@ -581,7 +611,7 @@ def _audit_category(action: str) -> str:
     a = action or ""
     if "登录" in a:
         return "login"
-    if "双因素" in a or "API Token" in a:
+    if "双因素" in a or "API Token" in a or "告警设置" in a:
         return "security"
     if "服务探活" in a or "心跳监测" in a:
         return "monitor"

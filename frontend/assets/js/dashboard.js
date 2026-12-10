@@ -75,6 +75,15 @@ const I18N = {
     apiTokenTitle:"只读 API Token", apiTokenSub:"给外部系统调用 GET 接口，写操作会被拒绝。Token 只在生成时展示一次。",
     apiTokenName:"名称", apiTokenCreate:"生成 Token", apiTokenCreated:"Token 已生成，请立即保存（只展示一次）",
     apiTokenRevoke:"撤销", apiTokenRevoked:"API Token 已撤销", lastUsed:"最后使用", neverUsed:"从未使用",
+    alertSettingsTitle:"告警设置", alertSettingsSub:"配置告警推送渠道，留空表示不启用该渠道。保存后立即生效；发送测试会先保存当前填写，再向所有已配置渠道发一条测试消息。",
+    alertWebhook:"通用 Webhook 地址", alertWecom:"企业微信机器人 Webhook", alertDingtalk:"钉钉机器人 Webhook", alertFeishu:"飞书机器人 Webhook",
+    smtpHost:"SMTP 服务器", smtpPort:"SMTP 端口", smtpUser:"SMTP 用户名", smtpPassword:"SMTP 密码", emailTo:"收件邮箱",
+    smtpPasswordPh:"留空表示不修改", smtpPasswordSetPh:"已设置，留空表示不修改",
+    cpuThreshold:"CPU 告警阈值 %", diskThreshold:"磁盘告警阈值 %", expiryDaysLabel:"到期提前告警（天）",
+    saveAlertSettings:"保存告警设置", sendTestAlert:"发送测试告警", toastAlertSaved:"告警设置已保存",
+    toastAlertTestOk:"测试告警全部发送成功", toastAlertTestPartial:"测试告警部分失败，详情见下方", toastAlertTestNone:"还没有配置任何告警渠道",
+    alertChannelWebhook:"通用 Webhook", alertChannelWecom:"企业微信", alertChannelDingtalk:"钉钉", alertChannelFeishu:"飞书", alertChannelEmail:"邮件",
+    alertTestOk:"成功", alertTestFail:"失败",
     exportCsv:"导出 CSV", notesPh:"支持 Markdown：# 标题、**粗体**、- 列表、[链接](https://…)、`代码`", dragHint:"拖拽卡片可排序", toastOrderSaved:"顺序已保存"
 
   },
@@ -149,6 +158,15 @@ const I18N = {
     apiTokenTitle:"Read-only API tokens", apiTokenSub:"For external systems calling GET endpoints; writes are rejected. Shown once at creation.",
     apiTokenName:"Name", apiTokenCreate:"Create token", apiTokenCreated:"Token created; save it now (shown once)",
     apiTokenRevoke:"Revoke", apiTokenRevoked:"API token revoked", lastUsed:"Last used", neverUsed:"Never used",
+    alertSettingsTitle:"Alert Settings", alertSettingsSub:"Configure alert delivery channels; leave blank to disable a channel. Changes apply immediately. Sending a test first saves the current form, then posts a test message to every configured channel.",
+    alertWebhook:"Generic webhook URL", alertWecom:"WeCom robot webhook", alertDingtalk:"DingTalk robot webhook", alertFeishu:"Feishu robot webhook",
+    smtpHost:"SMTP host", smtpPort:"SMTP port", smtpUser:"SMTP username", smtpPassword:"SMTP password", emailTo:"Recipient email",
+    smtpPasswordPh:"Leave blank to keep unchanged", smtpPasswordSetPh:"Set; leave blank to keep unchanged",
+    cpuThreshold:"CPU alert threshold %", diskThreshold:"Disk alert threshold %", expiryDaysLabel:"Expiry warning (days ahead)",
+    saveAlertSettings:"Save alert settings", sendTestAlert:"Send test alert", toastAlertSaved:"Alert settings saved",
+    toastAlertTestOk:"Test alert delivered to all channels", toastAlertTestPartial:"Some test alerts failed; see details below", toastAlertTestNone:"No alert channel configured yet",
+    alertChannelWebhook:"Webhook", alertChannelWecom:"WeCom", alertChannelDingtalk:"DingTalk", alertChannelFeishu:"Feishu", alertChannelEmail:"Email",
+    alertTestOk:"OK", alertTestFail:"Failed",
     exportCsv:"Export CSV", notesPh:"Markdown supported: # heading, **bold**, - list, [link](https://…), `code`", dragHint:"Drag cards to reorder", toastOrderSaved:"Order saved"
 
   }
@@ -182,6 +200,12 @@ const app = createApp({
     }); // {secret, otpauth_uri}
     const totpCode = ref("");
     const apiTokens = ref([]);
+    const alertForm = reactive({ webhook_url: "", wecom_url: "", dingtalk_url: "", feishu_url: "",
+      smtp_host: "", smtp_port: 465, smtp_user: "", smtp_password: "", email_to: "",
+      cpu_percent: 90, disk_percent: 90, expiry_days: 7 });
+    const hasSmtpPassword = ref(false);
+    const alertBusy = ref(false);
+    const alertTestResults = ref(null);
     const apiTokenName = ref("");
     const newApiToken = ref("");
     const authError = ref("");
@@ -564,6 +588,13 @@ const app = createApp({
       await loadAudit();
       try { totpEnabled.value = (await VpsApi.totpStatus()).enabled; } catch (_) {}
       try { apiTokens.value = await VpsApi.apiTokens(); } catch (_) { apiTokens.value = []; }
+      if (isAdmin.value) {
+        try {
+          const s = await VpsApi.alertSettings();
+          Object.assign(alertForm, s, { smtp_password: "" });
+          hasSmtpPassword.value = !!s.has_smtp_password;
+        } catch (_) {}
+      }
     }
     async function startTotpBind() {
       try { totpSetup.value = await VpsApi.totpSetup(); totpCode.value = ""; }
@@ -625,6 +656,44 @@ const app = createApp({
       if (!(await askConfirm(t("apiTokenRevoke") + " " + token.name + "?", t("apiTokenRevoke")))) return;
       try { await VpsApi.revokeApiToken(token.id); showToast(t("apiTokenRevoked")); await loadUsers(); }
       catch (error) { showToast(error.message); }
+    }
+    function alertPayload() {
+      return { webhook_url: alertForm.webhook_url.trim(), wecom_url: alertForm.wecom_url.trim(),
+        dingtalk_url: alertForm.dingtalk_url.trim(), feishu_url: alertForm.feishu_url.trim(),
+        smtp_host: alertForm.smtp_host.trim(), smtp_port: Number(alertForm.smtp_port) || 465,
+        smtp_user: alertForm.smtp_user.trim(), smtp_password: alertForm.smtp_password,
+        email_to: alertForm.email_to.trim(),
+        cpu_percent: Number(alertForm.cpu_percent) || 90,
+        disk_percent: Number(alertForm.disk_percent) || 90,
+        expiry_days: Number(alertForm.expiry_days) || 0 };
+    }
+    async function persistAlertSettings() {
+      const saved = await VpsApi.saveAlertSettings(alertPayload());
+      hasSmtpPassword.value = !!saved.has_smtp_password;
+      alertForm.smtp_password = "";
+      return saved;
+    }
+    async function saveAlertSettings() {
+      alertBusy.value = true;
+      try { await persistAlertSettings(); showToast(t("toastAlertSaved")); }
+      catch (error) { showToast(error.message); }
+      alertBusy.value = false;
+    }
+    async function testAlertSettings() {
+      alertBusy.value = true;
+      try {
+        await persistAlertSettings();
+        const body = await VpsApi.testAlertSettings();
+        alertTestResults.value = body.results || {};
+        const values = Object.values(alertTestResults.value);
+        if (!values.length) showToast(t("toastAlertTestNone"));
+        else if (values.every((r) => r.ok)) showToast(t("toastAlertTestOk"));
+        else showToast(t("toastAlertTestPartial"));
+      } catch (error) { showToast(error.message); }
+      alertBusy.value = false;
+    }
+    function alertChannelLabel(channel) {
+      return t("alertChannel" + channel[0].toUpperCase() + channel.slice(1));
     }
     async function exportHistoryCsv() {
       if (!detail.value) return;
@@ -1080,6 +1149,7 @@ const app = createApp({
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
       startTotpBind, confirmTotpBind, unbindTotp, totpQrSvg, createApiToken, revokeApiToken, exportHistoryCsv,
+      alertForm, hasSmtpPassword, alertBusy, alertTestResults, saveAlertSettings, testAlertSettings, alertChannelLabel,
       monitors, pingChecks, monitorForm, pingForm, monitorStats, pingStats,
       addMonitor, removeMonitor, addPingCheck, removePingCheck, copyPingUrl
     };
@@ -1593,6 +1663,39 @@ const app = createApp({
             </tr>
           </tbody>
         </table>
+      </section>
+      <section v-if="isAdmin" class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>{{ t('alertSettingsTitle') }}</h2></div>
+        <div style="padding:18px 20px">
+          <p class="sub" style="margin:0 0 14px">{{ t('alertSettingsSub') }}</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <label class="field">{{ t('alertWebhook') }}<input class="input" v-model="alertForm.webhook_url" placeholder="https://…"></label>
+            <label class="field">{{ t('alertWecom') }}<input class="input" v-model="alertForm.wecom_url" placeholder="https://qyapi.weixin.qq.com/…"></label>
+            <label class="field">{{ t('alertDingtalk') }}<input class="input" v-model="alertForm.dingtalk_url" placeholder="https://oapi.dingtalk.com/…"></label>
+            <label class="field">{{ t('alertFeishu') }}<input class="input" v-model="alertForm.feishu_url" placeholder="https://open.feishu.cn/…"></label>
+            <label class="field">{{ t('smtpHost') }}<input class="input" v-model="alertForm.smtp_host" placeholder="smtp.example.com"></label>
+            <label class="field">{{ t('smtpPort') }}<input class="input" type="number" min="1" max="65535" v-model.number="alertForm.smtp_port"></label>
+            <label class="field">{{ t('smtpUser') }}<input class="input" v-model="alertForm.smtp_user" autocomplete="off"></label>
+            <label class="field">{{ t('smtpPassword') }}<input class="input" type="password" v-model="alertForm.smtp_password" autocomplete="new-password"
+                   :placeholder="hasSmtpPassword ? t('smtpPasswordSetPh') : t('smtpPasswordPh')"></label>
+            <label class="field">{{ t('emailTo') }}<input class="input" v-model="alertForm.email_to" placeholder="you@example.com"></label>
+            <label class="field">{{ t('cpuThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.cpu_percent"></label>
+            <label class="field">{{ t('diskThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.disk_percent"></label>
+            <label class="field">{{ t('expiryDaysLabel') }}<input class="input" type="number" min="0" max="365" v-model.number="alertForm.expiry_days"></label>
+          </div>
+          <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
+            <button class="btn primary" :disabled="alertBusy" @click="saveAlertSettings">{{ t('saveAlertSettings') }}</button>
+            <button class="btn" :disabled="alertBusy" @click="testAlertSettings">{{ t('sendTestAlert') }}</button>
+          </div>
+          <div v-if="alertTestResults" style="margin-top:14px;display:flex;flex-direction:column;gap:6px">
+            <div v-for="(result, channel) in alertTestResults" :key="channel" class="sub">
+              <b>{{ alertChannelLabel(channel) }}</b>：
+              <span :style="{ color: result.ok ? '#34d399' : '#f87171' }">{{ result.ok ? t('alertTestOk') : t('alertTestFail') }}</span>
+              <span v-if="result.error">（{{ result.error }}）</span>
+            </div>
+            <div v-if="!Object.keys(alertTestResults).length" class="sub">{{ t('toastAlertTestNone') }}</div>
+          </div>
+        </div>
       </section>
       <section class="panel" style="margin-top:16px">
         <div class="panel-head"><h2>{{ t('auditLog') }}</h2>

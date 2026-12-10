@@ -245,3 +245,27 @@ class PingCheckOut(BaseModel):
     status: Literal["ok", "overdue", "waiting"] = "waiting"
     last_ping_at: str = ""
     created_at: str = ""
+
+
+class AlertSettingsRequest(BaseModel):
+    """Alert channel settings edited in the panel (admin only).
+
+    All fields optional: omitted fields keep their stored value, and an
+    empty smtp_password means "unchanged" (the stored password is never
+    sent back to the browser).
+    """
+
+    model_config = {"extra": "forbid"}
+
+    webhook_url: Optional[str] = Field(default=None, max_length=2000)
+    wecom_url: Optional[str] = Field(default=None, max_length=2000)
+    dingtalk_url: Optional[str] = Field(default=None, max_length=2000)
+    feishu_url: Optional[str] = Field(default=None, max_length=2000)
+    smtp_host: Optional[str] = Field(default=None, max_length=255)
+    smtp_port: Optional[int] = Field(default=None, ge=1, le=65535)
+    smtp_user: Optional[str] = Field(default=None, max_length=255)
+    smtp_password: Optional[str] = Field(default=None, max_length=500)
+    email_to: Optional[str] = Field(default=None, max_length=500)
+    cpu_percent: Optional[float] = Field(default=None, gt=0, le=100)
+    disk_percent: Optional[float] = Field(default=None, gt=0, le=100)
+    expiry_days: Optional[int] = Field(default=None, ge=0, le=365)

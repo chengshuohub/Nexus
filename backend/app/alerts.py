@@ -1,6 +1,9 @@
 """Offline / threshold / expiry alerts via webhooks, email and pull queue.
 
-Channels (all optional, delivered in parallel, failures only logged):
+Channels (all optional, delivered in parallel, failures only logged).
+Configured in the panel UI (admin -> alert settings, stored in provider
+metadata key "alert-channels"); environment variables are the fallback
+when a field is not set in the panel:
 - VPS_PANEL_ALERT_WEBHOOK_URL  generic POST JSON {"text": "..."}
 - VPS_PANEL_ALERT_WECOM_URL    WeChat Work （企业微信） group robot
 - VPS_PANEL_ALERT_DINGTALK_URL DingTalk （钉钉） group robot
@@ -71,37 +74,129 @@ def _save_state(provider) -> None:
         logger.warning("alert state save failed: %s", exc)
 
 
-def _send_email(text: str) -> None:
-    """Optional SMTP email alert: set VPS_PANEL_SMTP_HOST/USER/PASSWORD/TO."""
-    host = os.environ.get("VPS_PANEL_SMTP_HOST", "").strip()
-    to = os.environ.get("VPS_PANEL_ALERT_EMAIL_TO", "").strip()
+_CHANNELS_KEY = "alert-channels"
+_ALERT_STRING_FIELDS = (
+    "webhook_url", "wecom_url", "dingtalk_url", "feishu_url",
+    "smtp_host", "smtp_user", "smtp_password", "email_to",
+)
+_ALERT_ENV = {
+    "webhook_url": "VPS_PANEL_ALERT_WEBHOOK_URL",
+    "wecom_url": "VPS_PANEL_ALERT_WECOM_URL",
+    "dingtalk_url": "VPS_PANEL_ALERT_DINGTALK_URL",
+    "feishu_url": "VPS_PANEL_ALERT_FEISHU_URL",
+    "smtp_host": "VPS_PANEL_SMTP_HOST",
+    "smtp_port": "VPS_PANEL_SMTP_PORT",
+    "smtp_user": "VPS_PANEL_SMTP_USER",
+    "smtp_password": "VPS_PANEL_SMTP_PASSWORD",
+    "email_to": "VPS_PANEL_ALERT_EMAIL_TO",
+    "cpu_percent": "VPS_PANEL_ALERT_CPU_PERCENT",
+    "disk_percent": "VPS_PANEL_ALERT_DISK_PERCENT",
+    "expiry_days": "VPS_PANEL_ALERT_EXPIRY_DAYS",
+}
+_ALERT_DEFAULTS = {"smtp_port": 465, "cpu_percent": 90.0,
+                   "disk_percent": 90.0, "expiry_days": 7}
+
+
+def _stored_alert_settings(provider) -> dict:
+    if provider is None or not hasattr(provider, "get_metadata"):
+        return {}
+    try:
+        raw = provider.get_metadata(_CHANNELS_KEY)
+        data = json.loads(raw) if raw else {}
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        logger.warning("alert settings load failed: %s", exc)
+        return {}
+
+
+def _coerce_alert_value(field, value):
+    if field in _ALERT_STRING_FIELDS:
+        return str(value or "").strip()
+    try:
+        if field in ("smtp_port", "expiry_days"):
+            return int(float(value))
+        return float(value)
+    except (TypeError, ValueError):
+        return _ALERT_DEFAULTS[field]
+
+
+def alert_settings(provider=None) -> dict:
+    """Effective alert config: panel metadata wins, env vars fall back.
+
+    A field present in metadata (even an empty string, i.e. explicitly
+    cleared in the UI) overrides the environment; absent fields use the
+    env var, then the built-in default for numeric fields.
+    """
+    stored = _stored_alert_settings(provider if provider is not None else _provider)
+    settings = {}
+    for field, env_name in _ALERT_ENV.items():
+        if field in stored and stored[field] is not None:
+            settings[field] = _coerce_alert_value(field, stored[field])
+        elif os.environ.get(env_name, "").strip():
+            settings[field] = _coerce_alert_value(field, os.environ[env_name])
+        elif field in _ALERT_DEFAULTS:
+            settings[field] = _ALERT_DEFAULTS[field]
+        else:
+            settings[field] = ""
+    return settings
+
+
+def public_alert_settings(provider=None) -> dict:
+    """Effective config for the API; SMTP password never leaves the server."""
+    settings = alert_settings(provider)
+    settings["has_smtp_password"] = bool(settings.pop("smtp_password", ""))
+    return settings
+
+
+def save_alert_settings(provider, updates: dict) -> dict:
+    """Merge updates into metadata; empty SMTP password means unchanged."""
+    stored = _stored_alert_settings(provider)
+    for field, value in (updates or {}).items():
+        if field not in _ALERT_ENV or value is None:
+            continue
+        if field == "smtp_password" and not str(value).strip():
+            continue
+        stored[field] = _coerce_alert_value(field, value)
+    if hasattr(provider, "set_metadata"):
+        provider.set_metadata(_CHANNELS_KEY, json.dumps(stored, ensure_ascii=False))
+    return public_alert_settings(provider)
+
+
+def _send_email(settings: dict, text: str):
+    """SMTP email alert; None when not configured, else (ok, error)."""
+    host = settings.get("smtp_host", "")
+    to = settings.get("email_to", "")
+    if not host and not to:
+        return None
     if not host or not to:
-        return
+        return False, "SMTP host and recipient are both required"
     try:
         import smtplib
         from email.message import EmailMessage
         msg = EmailMessage()
         msg["Subject"] = "VPS 面板告警"
-        msg["From"] = os.environ.get("VPS_PANEL_SMTP_USER", "vps-panel@localhost")
+        msg["From"] = settings.get("smtp_user") or "vps-panel@localhost"
         msg["To"] = to
         msg.set_content(text)
-        port = int(os.environ.get("VPS_PANEL_SMTP_PORT", "465"))
+        port = int(settings.get("smtp_port") or 465)
         if port == 465:
             server = smtplib.SMTP_SSL(host, port, timeout=10)
         else:
             server = smtplib.SMTP(host, port, timeout=10)
             server.starttls()
         with server:
-            user = os.environ.get("VPS_PANEL_SMTP_USER", "")
-            password = os.environ.get("VPS_PANEL_SMTP_PASSWORD", "")
+            user = settings.get("smtp_user", "")
             if user:
-                server.login(user, password)
+                server.login(user, settings.get("smtp_password", ""))
             server.send_message(msg)
+        return True, ""
     except Exception as exc:
         logger.warning("alert email failed: %s", exc)
+        return False, str(exc)[:200]
 
 
-def _post_json(channel: str, url: str, payload: dict) -> None:
+def _post_json(channel: str, url: str, payload: dict):
+    """POST JSON; returns (ok, error), never raises."""
     try:
         request = urllib.request.Request(
             url,
@@ -109,27 +204,42 @@ def _post_json(channel: str, url: str, payload: dict) -> None:
             headers={"Content-Type": "application/json", "User-Agent": "Nexus/1.0"},
         )
         urllib.request.urlopen(request, timeout=10).read()
+        return True, ""
     except Exception as exc:  # never let alerting break the panel
         logger.warning("alert %s failed: %s", channel, exc)
+        return False, str(exc)[:200]
 
 
-def _send_bots(text: str) -> bool:
-    """WeCom / DingTalk / Feishu group robots; True if any configured."""
-    channels = [
-        ("wecom", "VPS_PANEL_ALERT_WECOM_URL",
+def _bot_channels(settings: dict, text: str) -> list:
+    return [
+        ("wecom", settings.get("wecom_url", ""),
          {"msgtype": "text", "text": {"content": text}}),
-        ("dingtalk", "VPS_PANEL_ALERT_DINGTALK_URL",
+        ("dingtalk", settings.get("dingtalk_url", ""),
          {"msgtype": "text", "text": {"content": text}}),
-        ("feishu", "VPS_PANEL_ALERT_FEISHU_URL",
+        ("feishu", settings.get("feishu_url", ""),
          {"msg_type": "text", "content": {"text": text}}),
     ]
-    sent = False
-    for channel, env_name, payload in channels:
-        url = os.environ.get(env_name, "").strip()
+
+
+def send_test_alert(provider=None, text: str = "✅ Nexus 告警测试：通道已接通") -> dict:
+    """Send a test message to every configured channel.
+
+    Returns {channel: {"ok": bool, "error": str}} for configured
+    channels only (webhook / wecom / dingtalk / feishu / email).
+    """
+    settings = alert_settings(provider)
+    results = {}
+    if settings.get("webhook_url"):
+        ok, error = _post_json("webhook", settings["webhook_url"], {"text": text})
+        results["webhook"] = {"ok": ok, "error": error}
+    for channel, url, payload in _bot_channels(settings, text):
         if url:
-            _post_json(channel, url, payload)
-            sent = True
-    return sent
+            ok, error = _post_json(channel, url, payload)
+            results[channel] = {"ok": ok, "error": error}
+    email = _send_email(settings, text)
+    if email is not None:
+        results["email"] = {"ok": email[0], "error": email[1]}
+    return results
 
 
 def _send(text: str) -> None:
@@ -137,15 +247,17 @@ def _send(text: str) -> None:
     # and fan out to every configured channel in parallel.
     if _provider is not None and hasattr(_provider, "queue_alert"):
         _provider.queue_alert(text)
-    _send_email(text)
-    delivered = _send_bots(text)
-    url = os.environ.get("VPS_PANEL_ALERT_WEBHOOK_URL", "").strip()
-    if url:
-        _post_json("webhook", url, {"text": text})
+    settings = alert_settings(_provider)
+    delivered = _send_email(settings, text) is not None
+    for channel, url, payload in _bot_channels(settings, text):
+        if url:
+            _post_json(channel, url, payload)
+            delivered = True
+    if settings.get("webhook_url"):
+        _post_json("webhook", settings["webhook_url"], {"text": text})
         delivered = True
     if not delivered:
         logger.warning("ALERT queued: %s", text)
-
 
 
 def probe_monitor(monitor: dict, timeout: float = 5.0):
@@ -250,9 +362,10 @@ def check_once(provider) -> list:
     """Evaluate alert conditions; return messages sent this round."""
     global _provider
     _provider = provider
-    cpu_limit = float(os.environ.get("VPS_PANEL_ALERT_CPU_PERCENT", "90"))
-    disk_limit = float(os.environ.get("VPS_PANEL_ALERT_DISK_PERCENT", "90"))
-    expiry_days = int(os.environ.get("VPS_PANEL_ALERT_EXPIRY_DAYS", "7"))
+    settings = alert_settings(provider)
+    cpu_limit = float(settings["cpu_percent"])
+    disk_limit = float(settings["disk_percent"])
+    expiry_days = int(settings["expiry_days"])
     sent = []
     with _lock:
         _load_state(provider)
