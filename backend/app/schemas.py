@@ -1,7 +1,7 @@
 """API response schemas; compatible with Python 3.9 and Pydantic v2."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -228,6 +228,7 @@ class MonitorOut(BaseModel):
     last_checked_at: str = ""
     last_error: str = ""
     created_at: str = ""
+    uptime_percent: Optional[float] = None
 
 
 class PingCheckCreate(BaseModel):

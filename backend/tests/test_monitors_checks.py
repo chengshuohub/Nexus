@@ -134,3 +134,18 @@ def test_traffic_quota_alerts(isolated_database):
     # quota survives edit round-trip through billing metadata
     server = client.get("/api/servers/" + server_id).json()
     assert server["monthly_quota_gb"] == 100
+
+
+def test_monitor_uptime_percent_from_history(isolated_database):
+    provider = isolated_database
+    entry = provider.create_monitor("site", "http", "https://example.com/health", 5)
+    assert provider.list_monitors()[0]["uptime_percent"] is None
+    for ok in (True, True, True, False):
+        provider.record_monitor_result(entry["id"], ok, 10, "" if ok else "boom")
+    assert provider.list_monitors()[0]["uptime_percent"] == 75.0
+    # history is capped at the most recent 100 results
+    for _ in range(120):
+        provider.record_monitor_result(entry["id"], True, 10)
+    listed = provider.list_monitors()[0]
+    assert listed["uptime_percent"] == 100.0
+    assert len(listed["history"]) == 100

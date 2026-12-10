@@ -28,7 +28,7 @@ const I18N = {
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
     theme_system:"跟随系统", theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
-    demoHint:"演示模式：账号 demo / 密码 demo1234（只读）", updateAvailable:"有新版本 {v}", toastMonitorAdded:"探活已添加", toastMonitorDeleted:"探活已删除", toastPingAdded:"心跳监测已添加", toastPingDeleted:"心跳监测已删除", toastPingCopied:"Ping 地址已复制", monitors:"服务探活", monitorEmpty:"暂无探活目标，添加一个网站或端口开始监控", monitorName:"名称", type:"类型", monitorTarget:"目标", monitorInterval:"间隔（分钟）", addMonitor:"添加探活", monitorUp:"正常", monitorDown:"故障", latency:"延迟", lastChecked:"最后检查", pingChecks:"心跳监测", pingCheckSub:"定时任务超时未上报时告警", pingEmpty:"暂无心跳监测", pingPeriod:"周期（分钟）", addPingCheck:"添加监测", copyPingUrl:"复制 Ping 地址", lastPing:"最后上报", neverPinged:"从未上报", pingOk:"正常", pingOverdue:"已超时", pingWaiting:"等待首次上报", heroSub:"个人服务器监控面板", hero1:"全部服务器状态一屏总览", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
+    demoHint:"演示模式：账号 demo / 密码 demo1234（只读）", updateAvailable:"有新版本 {v}", toastMonitorAdded:"探活已添加", toastMonitorDeleted:"探活已删除", toastPingAdded:"心跳监测已添加", toastPingDeleted:"心跳监测已删除", toastPingCopied:"Ping 地址已复制", monitors:"服务探活", monitorEmpty:"暂无探活目标，添加一个网站或端口开始监控", monitorName:"名称", type:"类型", monitorTarget:"目标", monitorInterval:"间隔（分钟）", addMonitor:"添加探活", monitorUp:"正常", monitorDown:"故障", latency:"延迟", lastChecked:"最后检查", pingChecks:"心跳监测", pingCheckSub:"定时任务超时未上报时告警", pingEmpty:"暂无心跳监测", pingPeriod:"周期（分钟）", addPingCheck:"添加监测", copyPingUrl:"复制 Ping 地址", lastPing:"最后上报", neverPinged:"从未上报", pingOk:"正常", pingOverdue:"已超时", pingWaiting:"等待首次上报", monitorHelp:"面板每隔间隔时间主动访问一次目标：HTTP 填网址（如 https://example.com/health），TCP 填 IP:端口（如 1.2.3.4:22）。故障和恢复都会告警，可用率按最近 100 次检查计算。", pingHelp:"给定时任务用：创建后复制 Ping 地址，在脚本或 cron 任务末尾 curl 一下报平安（如 curl -fsS <Ping 地址>）；超过周期没报到就告警。", summaryMonitors:"探活正常 {ok}/{total}", summaryPings:"心跳正常 {ok}/{total}", uptime:"可用率", heroSub:"个人服务器监控面板", hero1:"全部服务器状态一屏总览", hero2:"Agent 心跳上报，离线告警直达", hero3:"双因素认证，审计日志全记录", switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
     loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", saveChanges:"保存修改",
     deployTitle:"首次部署", deploySub:"选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。",
     deploySqlite:"SQLite 临时数据库", deploySqliteSub:"单文件存储，无需安装数据库，立即开始",
@@ -102,7 +102,7 @@ const I18N = {
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
     theme_system:"Follow system", theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
-    demoHint:"Demo mode: user demo / password demo1234 (read-only)", updateAvailable:"Update {v} available", toastMonitorAdded:"Monitor added", toastMonitorDeleted:"Monitor deleted", toastPingAdded:"Check added", toastPingDeleted:"Check deleted", toastPingCopied:"Ping URL copied", monitors:"Service Monitors", monitorEmpty:"No monitors yet. Add a website or port to start.", monitorName:"Name", type:"Type", monitorTarget:"Target", monitorInterval:"Interval (min)", addMonitor:"Add Monitor", monitorUp:"Up", monitorDown:"Down", latency:"Latency", lastChecked:"Last checked", pingChecks:"Heartbeat Checks", pingCheckSub:"Alert when a scheduled job stops reporting", pingEmpty:"No heartbeat checks yet", pingPeriod:"Period (min)", addPingCheck:"Add Check", copyPingUrl:"Copy Ping URL", lastPing:"Last ping", neverPinged:"Never pinged", pingOk:"OK", pingOverdue:"Overdue", pingWaiting:"Waiting for first ping", heroSub:"Personal server monitoring panel", hero1:"All your servers at a glance", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
+    demoHint:"Demo mode: user demo / password demo1234 (read-only)", updateAvailable:"Update {v} available", toastMonitorAdded:"Monitor added", toastMonitorDeleted:"Monitor deleted", toastPingAdded:"Check added", toastPingDeleted:"Check deleted", toastPingCopied:"Ping URL copied", monitors:"Service Monitors", monitorEmpty:"No monitors yet. Add a website or port to start.", monitorName:"Name", type:"Type", monitorTarget:"Target", monitorInterval:"Interval (min)", addMonitor:"Add Monitor", monitorUp:"Up", monitorDown:"Down", latency:"Latency", lastChecked:"Last checked", pingChecks:"Heartbeat Checks", pingCheckSub:"Alert when a scheduled job stops reporting", pingEmpty:"No heartbeat checks yet", pingPeriod:"Period (min)", addPingCheck:"Add Check", copyPingUrl:"Copy Ping URL", lastPing:"Last ping", neverPinged:"Never pinged", pingOk:"OK", pingOverdue:"Overdue", pingWaiting:"Waiting for first ping", monitorHelp:"The panel probes each target every interval: use a URL for HTTP (e.g. https://example.com/health) or IP:port for TCP (e.g. 1.2.3.4:22). Failures and recoveries both alert; uptime is based on the last 100 checks.", pingHelp:"For scheduled jobs: create a check, copy its Ping URL, and curl it at the end of your script or cron job (e.g. curl -fsS <Ping URL>) to report in. No report within the period triggers an alert.", summaryMonitors:"Monitors up {ok}/{total}", summaryPings:"Heartbeats OK {ok}/{total}", uptime:"Uptime", heroSub:"Personal server monitoring panel", hero1:"All your servers at a glance", hero2:"Agent heartbeat with offline alerts", hero3:"Two-factor auth and full audit log", switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
     loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", saveChanges:"Save changes",
     deployTitle:"First-time setup", deploySub:"Choose how panel data is stored. SQLite works out of the box for trials and small personal use; MySQL suits long-term production.",
     deploySqlite:"SQLite (temporary)", deploySqliteSub:"Single-file storage, no database to install, start instantly",
@@ -237,6 +237,16 @@ const app = createApp({
     const pingChecks = ref([]);
     const monitorForm = reactive({ name: "", type: "http", target: "", interval_minutes: 5 });
     const pingForm = reactive({ name: "", period_minutes: 60 });
+    const monitorStats = computed(() => ({
+      ok: monitors.value.filter((m) => m.status === "up").length,
+      total: monitors.value.length,
+      down: monitors.value.filter((m) => m.status === "down").length
+    }));
+    const pingStats = computed(() => ({
+      ok: pingChecks.value.filter((c) => c.status === "ok").length,
+      total: pingChecks.value.length,
+      overdue: pingChecks.value.filter((c) => c.status === "overdue").length
+    }));
     const dashTrend = ref([]);
     const updatedAt = ref("");
     const toast = ref("");
@@ -1014,7 +1024,7 @@ const app = createApp({
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
       startTotpBind, confirmTotpBind, unbindTotp, totpQrSvg, createApiToken, revokeApiToken, exportHistoryCsv,
-      monitors, pingChecks, monitorForm, pingForm,
+      monitors, pingChecks, monitorForm, pingForm, monitorStats, pingStats,
       addMonitor, removeMonitor, addPingCheck, removePingCheck, copyPingUrl
     };
   },
@@ -1286,8 +1296,13 @@ const app = createApp({
         <button class="btn" @click="backToDashboard">{{ t('back') }}</button>
         <div><h1>{{ t('navMonitors') }}</h1></div>
       </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+        <span class="status" :class="monitorStats.down ? 'offline' : 'online'" style="padding:6px 12px;border:1px solid var(--border,rgba(148,163,184,.25));border-radius:999px"><i></i>{{ t('summaryMonitors', {ok: monitorStats.ok, total: monitorStats.total}) }}</span>
+        <span class="status" :class="pingStats.overdue ? 'offline' : 'online'" style="padding:6px 12px;border:1px solid var(--border,rgba(148,163,184,.25));border-radius:999px"><i></i>{{ t('summaryPings', {ok: pingStats.ok, total: pingStats.total}) }}</span>
+      </div>
       <section class="panel" style="margin-top:16px">
         <div class="panel-head"><h2>{{ t('monitors') }}</h2></div>
+        <p class="sub" style="padding:12px 20px 0;margin:0;line-height:1.6">{{ t('monitorHelp') }}</p>
         <div v-if="!monitors.length" class="empty">{{ t('monitorEmpty') }}</div>
         <table v-else>
           <tbody>
@@ -1296,6 +1311,7 @@ const app = createApp({
               <td><b>{{ m.name }}</b><div class="sub">{{ m.type.toUpperCase() }} · {{ m.target }}</div></td>
               <td class="sub">{{ t('latency') }} {{ m.last_checked_at ? Math.round(m.latency_ms) + ' ms' : '—' }}
                 <div v-if="m.last_error" class="sub">{{ m.last_error }}</div></td>
+              <td class="sub">{{ t('uptime') }} {{ m.uptime_percent === null || m.uptime_percent === undefined ? '—' : m.uptime_percent.toFixed(1) + '%' }}</td>
               <td class="sub">{{ t('lastChecked') }} {{ m.last_checked_at ? fmtDate(m.last_checked_at) : '—' }}</td>
               <td v-if="canWrite"><button class="btn small danger" @click="removeMonitor(m)">{{ t('del') }}</button></td>
             </tr>
@@ -1318,6 +1334,7 @@ const app = createApp({
       </section>
       <section class="panel" style="margin-top:16px">
         <div class="panel-head"><h2>{{ t('pingChecks') }}</h2><span class="sub">{{ t('pingCheckSub') }}</span></div>
+        <p class="sub" style="padding:12px 20px 0;margin:0;line-height:1.6">{{ t('pingHelp') }}</p>
         <div v-if="!pingChecks.length" class="empty">{{ t('pingEmpty') }}</div>
         <table v-else>
           <tbody>

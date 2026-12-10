@@ -677,7 +677,14 @@ class PersistentVpsProvider(VpsProvider):
 
     def list_monitors(self) -> list:
         self.initialize()
-        return self._monitors()
+        result = []
+        for entry in self._monitors():
+            item = dict(entry)
+            history = [bool(x) for x in (entry.get("history") or [])][-100:]
+            item["uptime_percent"] = (
+                round(100.0 * sum(history) / len(history), 1) if history else None)
+            result.append(item)
+        return result
 
     def create_monitor(self, name: str, type_: str, target: str, interval_minutes: int) -> dict:
         with self._lock:
@@ -692,6 +699,7 @@ class PersistentVpsProvider(VpsProvider):
                 "latency_ms": 0,
                 "last_checked_at": "",
                 "last_error": "",
+                "history": [],
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
             monitors = self._monitors()
@@ -720,6 +728,9 @@ class PersistentVpsProvider(VpsProvider):
                     entry["latency_ms"] = round(float(latency_ms or 0), 1)
                     entry["last_checked_at"] = datetime.now(timezone.utc).isoformat()
                     entry["last_error"] = "" if ok else str(error)[:200]
+                    history = [bool(x) for x in (entry.get("history") or [])]
+                    history.append(bool(ok))
+                    entry["history"] = history[-100:]
             self.store.set_metadata("monitors", json.dumps(monitors))
 
     # -- ping checks (dead man's switch) -----------------------------------
