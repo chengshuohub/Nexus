@@ -1,17 +1,17 @@
 services:
-  vps-panel:
+  nexus:
     build: .
-    container_name: vps-panel
+    container_name: nexus
     restart: unless-stopped
     ports:
       - "8000:8000"
     volumes:
       - ./data:/app/data
-    environment:
-      # 留空则首次打开浏览器进入部署向导，可选 SQLite 临时库或 MySQL
-      # VPS_PANEL_DB_PROVIDER: mysql
-      # VPS_PANEL_DB_HOST: host.docker.internal
-      # VPS_PANEL_DB_PORT: "3306"
-      # VPS_PANEL_DB_NAME: vps_panel
-      # VPS_PANEL_DB_USER: ""
-      # VPS_PANEL_DB_PASSWORD: ""
+    # 留空则首次打开浏览器进入部署向导，可选 SQLite 临时库或 MySQL
+    # environment:
+    #   VPS_PANEL_DB_PROVIDER: mysql
+    #   VPS_PANEL_DB_HOST: host.docker.internal
+    #   VPS_PANEL_DB_PORT: "3306"
+    #   VPS_PANEL_DB_NAME: vps_panel
+    #   VPS_PANEL_DB_USER: root
+    #   VPS_PANEL_DB_PASSWORD: change-me
