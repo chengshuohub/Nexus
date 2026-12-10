@@ -75,7 +75,10 @@ const I18N = {
     apiTokenTitle:"只读 API Token", apiTokenSub:"给外部系统调用 GET 接口，写操作会被拒绝。Token 只在生成时展示一次。",
     apiTokenName:"名称", apiTokenCreate:"生成 Token", apiTokenCreated:"Token 已生成，请立即保存（只展示一次）",
     apiTokenRevoke:"撤销", apiTokenRevoked:"API Token 已撤销", lastUsed:"最后使用", neverUsed:"从未使用",
-    alertSettingsTitle:"告警设置", alertSettingsSub:"配置告警推送渠道。所有渠道留空即不启用，只填你用的那个。保存后立即生效；发送测试会先保存当前填写，再向所有已配置渠道发一条测试消息。",
+    alertSettingsTitle:"告警设置", alertSettingsSub:"从下拉框选择要配置的告警渠道，填好后保存立即生效；未选中的已配置渠道不会被清空。发送测试会先保存当前填写，再向所有已配置渠道发一条测试消息。",
+    alertChannelPick:"告警渠道", alertChannelNone:"不启用", alertConfigured:"已配置",
+    alertChannelWecomRobot:"企业微信机器人", alertChannelDingtalkRobot:"钉钉机器人", alertChannelFeishuRobot:"飞书机器人", alertChannelEmailSmtp:"邮件（SMTP）",
+    alertChannelPickHelp:"只显示所选渠道的配置；选「不启用」不会清空已配置的渠道，要停用某渠道请选中它并清空地址后保存",
     alertWebhook:"通用 Webhook 地址", alertWecom:"企业微信机器人 Webhook", alertDingtalk:"钉钉机器人 Webhook", alertFeishu:"飞书机器人 Webhook",
     smtpHost:"SMTP 服务器", smtpPort:"SMTP 端口", smtpUser:"SMTP 用户名", smtpPassword:"SMTP 密码", emailTo:"收件邮箱",
     smtpPasswordPh:"留空表示不修改", smtpPasswordSetPh:"已设置，留空表示不修改",
@@ -168,7 +171,10 @@ const I18N = {
     apiTokenTitle:"Read-only API tokens", apiTokenSub:"For external systems calling GET endpoints; writes are rejected. Shown once at creation.",
     apiTokenName:"Name", apiTokenCreate:"Create token", apiTokenCreated:"Token created; save it now (shown once)",
     apiTokenRevoke:"Revoke", apiTokenRevoked:"API token revoked", lastUsed:"Last used", neverUsed:"Never used",
-    alertSettingsTitle:"Alert Settings", alertSettingsSub:"Configure alert delivery channels. Leave a channel blank to disable it — fill in only the one you use. Changes apply immediately. Sending a test first saves the current form, then posts a test message to every configured channel.",
+    alertSettingsTitle:"Alert Settings", alertSettingsSub:"Pick a channel from the dropdown and fill in its settings; changes apply immediately on save. Configured channels you do not select are kept. Sending a test first saves the current form, then posts a test message to every configured channel.",
+    alertChannelPick:"Alert channel", alertChannelNone:"Disabled", alertConfigured:"configured",
+    alertChannelWecomRobot:"WeCom robot", alertChannelDingtalkRobot:"DingTalk robot", alertChannelFeishuRobot:"Feishu robot", alertChannelEmailSmtp:"Email (SMTP)",
+    alertChannelPickHelp:"Only the selected channel is shown. Choosing Disabled does not clear configured channels; to turn one off, select it, clear its address, and save",
     alertWebhook:"Generic webhook URL", alertWecom:"WeCom robot webhook", alertDingtalk:"DingTalk robot webhook", alertFeishu:"Feishu robot webhook",
     smtpHost:"SMTP host", smtpPort:"SMTP port", smtpUser:"SMTP username", smtpPassword:"SMTP password", emailTo:"Recipient email",
     smtpPasswordPh:"Leave blank to keep unchanged", smtpPasswordSetPh:"Set; leave blank to keep unchanged",
@@ -224,6 +230,7 @@ const app = createApp({
       smtp_host: "", smtp_port: 465, smtp_user: "", smtp_password: "", email_to: "",
       cpu_percent: 90, disk_percent: 90, expiry_days: 7 });
     const hasSmtpPassword = ref(false);
+    const alertChannel = ref("none");
     const alertBusy = ref(false);
     const alertTestResults = ref(null);
     const apiTokenName = ref("");
@@ -613,6 +620,8 @@ const app = createApp({
           const s = await VpsApi.alertSettings();
           Object.assign(alertForm, s, { smtp_password: "" });
           hasSmtpPassword.value = !!s.has_smtp_password;
+          alertChannel.value = ["webhook", "wecom", "dingtalk", "feishu", "email"]
+            .find((c) => alertChannelConfigured(c)) || "none";
         } catch (_) {}
       }
     }
@@ -676,6 +685,14 @@ const app = createApp({
       if (!(await askConfirm(t("apiTokenRevoke") + " " + token.name + "?", t("apiTokenRevoke")))) return;
       try { await VpsApi.revokeApiToken(token.id); showToast(t("apiTokenRevoked")); await loadUsers(); }
       catch (error) { showToast(error.message); }
+    }
+    function alertChannelConfigured(channel) {
+      if (channel === "webhook") return !!alertForm.webhook_url.trim();
+      if (channel === "wecom") return !!alertForm.wecom_url.trim();
+      if (channel === "dingtalk") return !!alertForm.dingtalk_url.trim();
+      if (channel === "feishu") return !!alertForm.feishu_url.trim();
+      if (channel === "email") return !!(alertForm.smtp_host.trim() && alertForm.email_to.trim());
+      return false;
     }
     function alertPayload() {
       return { webhook_url: alertForm.webhook_url.trim(), wecom_url: alertForm.wecom_url.trim(),
@@ -1169,7 +1186,7 @@ const app = createApp({
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
       needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
       startTotpBind, confirmTotpBind, unbindTotp, totpQrSvg, createApiToken, revokeApiToken, exportHistoryCsv,
-      alertForm, hasSmtpPassword, alertBusy, alertTestResults, saveAlertSettings, testAlertSettings, alertChannelLabel,
+      alertForm, hasSmtpPassword, alertChannel, alertChannelConfigured, alertBusy, alertTestResults, saveAlertSettings, testAlertSettings, alertChannelLabel,
       monitors, pingChecks, monitorForm, pingForm, monitorStats, pingStats,
       addMonitor, removeMonitor, addPingCheck, removePingCheck, copyPingUrl
     };
@@ -1689,16 +1706,27 @@ const app = createApp({
         <div style="padding:18px 20px">
           <p class="sub" style="margin:0 0 14px">{{ t('alertSettingsSub') }}</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-            <label class="field">{{ t('alertWebhook') }}<input class="input" v-model="alertForm.webhook_url" placeholder="https://…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertWebhookHelp') }}</span></label>
-            <label class="field">{{ t('alertWecom') }}<input class="input" v-model="alertForm.wecom_url" placeholder="https://qyapi.weixin.qq.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
-            <label class="field">{{ t('alertDingtalk') }}<input class="input" v-model="alertForm.dingtalk_url" placeholder="https://oapi.dingtalk.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
-            <label class="field">{{ t('alertFeishu') }}<input class="input" v-model="alertForm.feishu_url" placeholder="https://open.feishu.cn/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
-            <label class="field">{{ t('smtpHost') }}<input class="input" v-model="alertForm.smtp_host" placeholder="smtp.example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpHelp') }}</span></label>
-            <label class="field">{{ t('smtpPort') }}<input class="input" type="number" min="1" max="65535" v-model.number="alertForm.smtp_port"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpPortHelp') }}</span></label>
-            <label class="field">{{ t('smtpUser') }}<input class="input" v-model="alertForm.smtp_user" autocomplete="off"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpUserHelp') }}</span></label>
-            <label class="field">{{ t('smtpPassword') }}<input class="input" type="password" v-model="alertForm.smtp_password" autocomplete="new-password"
+            <label class="field">{{ t('alertChannelPick') }}
+              <select class="input" v-model="alertChannel">
+                <option value="none">{{ t('alertChannelNone') }}</option>
+                <option value="webhook">{{ t('alertChannelWebhook') + (alertChannelConfigured('webhook') ? ' · ' + t('alertConfigured') : '') }}</option>
+                <option value="wecom">{{ t('alertChannelWecomRobot') + (alertChannelConfigured('wecom') ? ' · ' + t('alertConfigured') : '') }}</option>
+                <option value="dingtalk">{{ t('alertChannelDingtalkRobot') + (alertChannelConfigured('dingtalk') ? ' · ' + t('alertConfigured') : '') }}</option>
+                <option value="feishu">{{ t('alertChannelFeishuRobot') + (alertChannelConfigured('feishu') ? ' · ' + t('alertConfigured') : '') }}</option>
+                <option value="email">{{ t('alertChannelEmailSmtp') + (alertChannelConfigured('email') ? ' · ' + t('alertConfigured') : '') }}</option>
+              </select>
+              <span class="sub" style="display:block;margin-top:4px">{{ t('alertChannelPickHelp') }}</span>
+            </label>
+            <label class="field" v-if="alertChannel === 'webhook'">{{ t('alertWebhook') }}<input class="input" v-model="alertForm.webhook_url" placeholder="https://…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertWebhookHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'wecom'">{{ t('alertWecom') }}<input class="input" v-model="alertForm.wecom_url" placeholder="https://qyapi.weixin.qq.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'dingtalk'">{{ t('alertDingtalk') }}<input class="input" v-model="alertForm.dingtalk_url" placeholder="https://oapi.dingtalk.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'feishu'">{{ t('alertFeishu') }}<input class="input" v-model="alertForm.feishu_url" placeholder="https://open.feishu.cn/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'email'">{{ t('smtpHost') }}<input class="input" v-model="alertForm.smtp_host" placeholder="smtp.example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'email'">{{ t('smtpPort') }}<input class="input" type="number" min="1" max="65535" v-model.number="alertForm.smtp_port"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpPortHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'email'">{{ t('smtpUser') }}<input class="input" v-model="alertForm.smtp_user" autocomplete="off"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpUserHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'email'">{{ t('smtpPassword') }}<input class="input" type="password" v-model="alertForm.smtp_password" autocomplete="new-password"
                    :placeholder="hasSmtpPassword ? t('smtpPasswordSetPh') : t('smtpPasswordPh')"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpPasswordHelp') }}</span></label>
-            <label class="field">{{ t('emailTo') }}<input class="input" v-model="alertForm.email_to" placeholder="you@example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('emailToHelp') }}</span></label>
+            <label class="field" v-if="alertChannel === 'email'">{{ t('emailTo') }}<input class="input" v-model="alertForm.email_to" placeholder="you@example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('emailToHelp') }}</span></label>
             <label class="field">{{ t('cpuThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.cpu_percent"><span class="sub" style="display:block;margin-top:4px">{{ t('cpuThresholdHelp') }}</span></label>
             <label class="field">{{ t('diskThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.disk_percent"><span class="sub" style="display:block;margin-top:4px">{{ t('diskThresholdHelp') }}</span></label>
             <label class="field">{{ t('expiryDaysLabel') }}<input class="input" type="number" min="0" max="365" v-model.number="alertForm.expiry_days"><span class="sub" style="display:block;margin-top:4px">{{ t('expiryDaysHelp') }}</span></label>
