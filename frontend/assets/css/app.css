@@ -334,3 +334,6 @@ html[data-theme="enterprise"] .stat{padding:20px;border-radius:14px}
 html[data-theme="enterprise"] .panel{border-radius:14px;margin-bottom:20px}
 html[data-theme="enterprise"] .page-head{margin:6px 0 20px}
 html[data-theme="enterprise"] .side-item{padding:12px 14px}
+.deploy-option{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--card-border);border-radius:14px;padding:14px 16px;margin:10px 0;cursor:pointer;text-align:left}
+.deploy-option small{display:block;color:var(--muted);margin-top:3px}
+.deploy-option input{margin-top:4px}

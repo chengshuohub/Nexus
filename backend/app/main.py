@@ -53,6 +53,7 @@ provider = build_provider()
 PUBLIC_API_PATHS = {
     "/health", "/api/auth/register", "/api/auth/token",
     "/api/auth/status", "/api/agents/heartbeat", "/api/alerts/pending",
+    "/api/setup/status", "/api/setup/test", "/api/setup/deploy",
 }
 
 def _tokens() -> TokenService:
@@ -217,12 +218,96 @@ def _user_out(user: dict) -> UserOut:
     )
 
 
+
+def _mysql_env(payload: dict) -> dict:
+    return {
+        "VPS_PANEL_DB_PROVIDER": "mysql",
+        "VPS_PANEL_DB_HOST": str(payload.get("host") or "127.0.0.1"),
+        "VPS_PANEL_DB_PORT": str(payload.get("port") or 3306),
+        "VPS_PANEL_DB_NAME": str(payload.get("database") or "vps_panel"),
+        "VPS_PANEL_DB_USER": str(payload.get("username") or ""),
+        "VPS_PANEL_DB_PASSWORD": str(payload.get("password") or ""),
+    }
+
+
+def _test_mysql(env: dict) -> None:
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import URL
+    url = URL.create("mysql+pymysql", username=env["VPS_PANEL_DB_USER"],
+                     password=env["VPS_PANEL_DB_PASSWORD"], host=env["VPS_PANEL_DB_HOST"],
+                     port=int(env["VPS_PANEL_DB_PORT"]), database=env["VPS_PANEL_DB_NAME"])
+    engine = create_engine(url, pool_pre_ping=True)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    finally:
+        engine.dispose()
+
+
+@app.get("/api/setup/status")
+def setup_status() -> dict:
+    from backend.app.setup_wizard import needs_deploy
+    return {"needs_deploy": needs_deploy()}
+
+
+@app.post("/api/setup/test")
+def setup_test(payload: dict) -> dict:
+    from backend.app.setup_wizard import needs_deploy
+    if not needs_deploy():
+        raise HTTPException(status_code=403, detail="Setup is closed")
+    if payload.get("provider") == "mysql":
+        try:
+            _test_mysql(_mysql_env(payload))
+        except Exception:
+            raise HTTPException(status_code=400, detail="MySQL connection failed")
+    return {"ok": True}
+
+
+@app.post("/api/setup/deploy")
+def setup_deploy(payload: dict) -> dict:
+    global provider
+    from backend.app.setup_wizard import needs_deploy, save_config
+    if not needs_deploy():
+        raise HTTPException(status_code=403, detail="Setup is closed")
+    choice = str(payload.get("provider") or "sqlite").lower()
+    if choice == "mysql":
+        env = _mysql_env(payload)
+        if not env["VPS_PANEL_DB_USER"]:
+            raise HTTPException(status_code=400, detail="MySQL username required")
+        try:
+            _test_mysql(env)
+        except Exception:
+            raise HTTPException(status_code=400, detail="MySQL connection failed")
+        save_config(env)
+        # create schema via Alembic, then switch provider live
+        try:
+            from alembic import command
+            from alembic.config import Config
+            cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
+            cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+            command.upgrade(cfg, "head")
+        except Exception:
+            logger.exception("alembic upgrade failed during setup")
+            raise HTTPException(status_code=500, detail="Database migration failed")
+    elif choice == "sqlite":
+        save_config({"VPS_PANEL_DB_PROVIDER": "sqlite"})
+    else:
+        raise HTTPException(status_code=400, detail="Unknown provider")
+    provider = build_provider()
+    if hasattr(provider, "initialize"):
+        provider.initialize()
+    if hasattr(provider, "seed_admin_from_env"):
+        provider.seed_admin_from_env()
+    return {"ok": True, "provider": choice}
+
+
 @app.get("/api/auth/status")
 def auth_status(request: Request) -> dict:
     user = _current_user(request)
     return {
         "auth_required": _auth_enforced(),
         "needs_setup": not (hasattr(provider, "has_admin") and provider.has_admin()),
+        "needs_deploy": __import__("backend.app.setup_wizard", fromlist=["needs_deploy"]).needs_deploy(),
         "authenticated": user is not None,
         "user": _user_out(user).model_dump() if user else None,
     }

@@ -62,6 +62,8 @@ window.VpsApi = (() => {
     getToken,
     setToken,
     authStatus: () => get("/api/auth/status"),
+    setupTest: (body) => send("/api/setup/test", "POST", body),
+    setupDeploy: (body) => send("/api/setup/deploy", "POST", body),
     me: () => get("/api/auth/me"),
     async login(username, password) {
       const body = new URLSearchParams({ username, password, grant_type: "password" });

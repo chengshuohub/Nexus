@@ -21,6 +21,9 @@ def build_provider(
     sqlite_path: Optional[Path] = None,
 ) -> VpsProvider:
     """Build a provider; SQLite stays the default and construction is offline."""
+    if name is None and not os.environ.get(PROVIDER_ENV):
+        from backend.app.setup_wizard import load_config_into_env
+        load_config_into_env()
     selected = (name or os.environ.get(PROVIDER_ENV, "sqlite")).strip().lower()
     if selected == "sqlite":
         seed = MockVpsProvider() if os.environ.get("VPS_PANEL_SEED_DEMO", "").strip().lower() in ("1", "true", "yes") else None

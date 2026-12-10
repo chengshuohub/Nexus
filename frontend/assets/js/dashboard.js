@@ -11,6 +11,10 @@ const app = createApp({
     const loading = ref(true);
     const authRequired = ref(false);
     const needsSetup = ref(false);
+    const needsDeploy = ref(false);
+    const deployForm = reactive({ provider: "sqlite", host: "127.0.0.1", port: 3306, database: "vps_panel", username: "", password: "" });
+    const deployError = ref("");
+    const deployBusy = ref(false);
     const user = ref(null);
     const authMode = ref("login"); // login | register
     const authForm = reactive({ username: "", password: "" });
@@ -279,8 +283,9 @@ const app = createApp({
         const status = await VpsApi.authStatus();
         authRequired.value = status.auth_required;
         needsSetup.value = Boolean(status.needs_setup);
+        needsDeploy.value = Boolean(status.needs_deploy);
         user.value = status.user;
-        if (!needsSetup.value && (!authRequired.value || user.value)) {
+        if (!needsDeploy.value && !needsSetup.value && (!authRequired.value || user.value)) {
           const match = window.location.pathname.match(/^\/servers\/(.+)$/);
           if (match) {
             view.value = "detail";
@@ -293,6 +298,25 @@ const app = createApp({
       loading.value = false;
     }
 
+    async function testDeploy() {
+      deployError.value = ""; deployBusy.value = true;
+      try { await VpsApi.setupTest({ ...deployForm }); showToast("连接成功，可以部署"); }
+      catch (error) { deployError.value = "连接失败，请检查地址、账号和密码"; }
+      deployBusy.value = false;
+    }
+    async function submitDeploy() {
+      deployError.value = ""; deployBusy.value = true;
+      try {
+        await VpsApi.setupDeploy({ ...deployForm });
+        needsDeploy.value = false;
+        const status = await VpsApi.authStatus();
+        needsSetup.value = Boolean(status.needs_setup);
+        authRequired.value = status.auth_required;
+        showToast("部署完成，接下来创建管理员账号");
+        if (!needsSetup.value) await loadDashboard();
+      } catch (error) { deployError.value = error.message; }
+      deployBusy.value = false;
+    }
     async function submitAuth() {
       authError.value = "";
       authBusy.value = true;
@@ -515,7 +539,7 @@ const app = createApp({
     onUnmounted(() => clearInterval(timer));
 
     return {
-      loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
+      loading, authRequired, needsSetup, needsDeploy, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
@@ -526,6 +550,28 @@ const app = createApp({
   },
   template: `
   <div v-if="loading" class="auth-wrap"><p>加载中…</p></div>
+
+  <div v-else-if="needsDeploy" class="auth-wrap">
+    <form class="auth-card" @submit.prevent="submitDeploy">
+      <img class="auth-logo" src="/assets/logo.svg" alt="Nexus">
+      <h1>首次部署</h1>
+      <p>选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。</p>
+      <label class="deploy-option"><input type="radio" value="sqlite" v-model="deployForm.provider">
+        <span><b>SQLite 临时数据库</b><small>单文件存储，无需安装数据库，立即开始</small></span></label>
+      <label class="deploy-option"><input type="radio" value="mysql" v-model="deployForm.provider">
+        <span><b>MySQL 数据库</b><small>连接你已有的 MySQL 服务，数据更可靠</small></span></label>
+      <template v-if="deployForm.provider === 'mysql'">
+        <label class="field">主机地址<input class="input" v-model="deployForm.host" required></label>
+        <label class="field">端口<input class="input" type="number" v-model.number="deployForm.port" required></label>
+        <label class="field">数据库名<input class="input" v-model="deployForm.database" required></label>
+        <label class="field">用户名<input class="input" v-model="deployForm.username" required autocomplete="username"></label>
+        <label class="field">密码<input class="input" type="password" v-model="deployForm.password" autocomplete="current-password"></label>
+        <button type="button" class="btn" :disabled="deployBusy" @click="testDeploy">测试连接</button>
+      </template>
+      <div v-if="deployError" class="form-error">{{ deployError }}</div>
+      <button class="btn primary" :disabled="deployBusy">{{ deployBusy ? '部署中…' : '开始部署' }}</button>
+    </form>
+  </div>
 
   <div v-else-if="needsSetup || (authRequired && !user)" class="auth-wrap">
     <div class="auth-card">
