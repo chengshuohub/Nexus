@@ -103,6 +103,11 @@ const app = createApp({
       const zh = COUNTRY_ZH[region.split("·")[0].trim()];
       return flagFor(region) + " " + region + (zh ? "（" + zh + "）" : "");
     }
+    function datacenterLabel(region) {
+      if (!region) return "—";
+      const parts = region.split("·").map((x) => x.trim());
+      return parts.length > 1 ? parts.slice(1).join(" · ") : "—";
+    }
     function flagFor(region) {
       if (!region) return "🌐";
       const country = region.split("·")[0].trim();
@@ -468,7 +473,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, dashPoints, auditEntries, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, flagFor, regionLabel, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
@@ -590,7 +595,8 @@ const app = createApp({
                 <span>{{ s.status === 'online' ? s.metrics.disk_used_gb.toFixed(1) + ' / ' : '' }}{{ s.metrics.disk_total_gb.toFixed(1) }} GB</span></div>
                 <div class="meter"><span :class="meterClass(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb))"
                   :style="{width: (s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) : 0) + '%'}"></span></div></div></td>
-              <td class="hide-mobile">{{ regionLabel(s.region) }}</td>
+              <td class="hide-mobile">{{ regionLabel(s.region) }}
+                <div class="sub" v-if="datacenterLabel(s.region) !== '—'">🏢 机房：{{ datacenterLabel(s.region) }}</div></td>
               <td v-if="canWrite" @click.stop>
                 <div class="row-actions">
                   <button class="btn small" @click="openForm(s)">编辑</button>
@@ -702,6 +708,7 @@ const app = createApp({
         </div>
         <div class="info-list">
           <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
+          <div><div class="k">机房位置</div><div class="v">🏢 {{ datacenterLabel(detail.region) }}</div></div>
           <div><div class="k">区域</div><div class="v">{{ detail.region ? regionLabel(detail.region) : '—' }}</div></div>
           <div><div class="k">服务商</div><div class="v">{{ detail.provider || '—' }}</div></div>
           <div><div class="k">操作系统</div><div class="v">{{ detail.operating_system || '等待 Agent 上报' }}</div></div>
