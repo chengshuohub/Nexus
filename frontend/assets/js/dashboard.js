@@ -632,6 +632,44 @@ const app = createApp({
             </div>
           </article>
         </div>
+        <div v-else-if="theme === 'terminal'" class="term-list">
+          <div v-for="s in paged" :key="s.id" class="term-row clickable" @click="openDetail(s)">
+            <span>[{{ s.status === 'online' ? 'OK' : 'DOWN' }}]</span><b>{{ s.name }}</b><span>{{ s.host }}</span>
+            <span>CPU {{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '--' }}</span>
+            <span>MEM {{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '--' }}</span>
+            <span>{{ regionLabel(s.region) }}</span>
+          </div>
+        </div>
+        <div v-else-if="theme === 'swiss'" class="swiss-list">
+          <div v-for="(s, i) in paged" :key="s.id" class="swiss-row clickable" @click="openDetail(s)">
+            <span class="swiss-no">{{ String(i + 1).padStart(2, '0') }}</span>
+            <div><b>{{ s.name }}</b><div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div></div>
+            <span>{{ STATUS_LABEL[s.status] }}</span>
+            <span>CPU {{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(1) + '%' : '—' }}</span>
+            <span>{{ s.cpu_cores }} vCPU / {{ s.metrics.memory_total_gb.toFixed(0) }} GB</span>
+          </div>
+        </div>
+        <div v-else-if="theme === 'minimal'" class="min-list">
+          <div v-for="s in paged" :key="s.id" class="min-row clickable" @click="openDetail(s)">
+            <span class="status" :class="s.status"><i></i></span>
+            <div class="min-main"><b>{{ s.name }}</b><span class="sub">{{ regionLabel(s.region) }}</span></div>
+            <span class="sub">{{ s.host }}</span>
+            <b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '离线' }}</b>
+          </div>
+        </div>
+        <div v-else-if="theme === 'glass' || theme === 'gradient' || theme === 'neumorph'" class="tile-grid">
+          <article v-for="s in paged" :key="s.id" class="tile clickable" @click="openDetail(s)">
+            <header><b>{{ s.name }}</b><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></header>
+            <div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div>
+            <div class="tile-metrics">
+              <div><label>CPU</label><b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '—' }}</b></div>
+              <div><label>内存</label><b>{{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+              <div><label>磁盘</label><b>{{ s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+            </div>
+            <div class="meter"><span :style="{width: (s.status === 'online' ? s.metrics.cpu_percent : 0) + '%'}"></span></div>
+            <footer class="sub">{{ s.cpu_cores }} vCPU · {{ s.metrics.memory_total_gb.toFixed(1) }} GB<span v-if="s.expires_at"> · ⏰ {{ expiryLabel(s) }}</span></footer>
+          </article>
+        </div>
         <table v-else>
           <thead><tr><th>服务器</th><th>状态</th><th class="hide-mobile">配置</th>
             <th>CPU</th><th class="hide-mobile">内存</th><th class="hide-mobile">磁盘</th>
