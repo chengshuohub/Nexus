@@ -75,10 +75,20 @@ const I18N = {
     apiTokenTitle:"只读 API Token", apiTokenSub:"给外部系统调用 GET 接口，写操作会被拒绝。Token 只在生成时展示一次。",
     apiTokenName:"名称", apiTokenCreate:"生成 Token", apiTokenCreated:"Token 已生成，请立即保存（只展示一次）",
     apiTokenRevoke:"撤销", apiTokenRevoked:"API Token 已撤销", lastUsed:"最后使用", neverUsed:"从未使用",
-    alertSettingsTitle:"告警设置", alertSettingsSub:"配置告警推送渠道，留空表示不启用该渠道。保存后立即生效；发送测试会先保存当前填写，再向所有已配置渠道发一条测试消息。",
+    alertSettingsTitle:"告警设置", alertSettingsSub:"配置告警推送渠道。所有渠道留空即不启用，只填你用的那个。保存后立即生效；发送测试会先保存当前填写，再向所有已配置渠道发一条测试消息。",
     alertWebhook:"通用 Webhook 地址", alertWecom:"企业微信机器人 Webhook", alertDingtalk:"钉钉机器人 Webhook", alertFeishu:"飞书机器人 Webhook",
     smtpHost:"SMTP 服务器", smtpPort:"SMTP 端口", smtpUser:"SMTP 用户名", smtpPassword:"SMTP 密码", emailTo:"收件邮箱",
     smtpPasswordPh:"留空表示不修改", smtpPasswordSetPh:"已设置，留空表示不修改",
+    alertWebhookHelp:'告警时向该地址 POST JSON {"text":"..."}，可接自建中转服务',
+    alertRobotHelp:"在群里添加机器人后复制的地址，告警会发到群里",
+    smtpHelp:"发邮件用的邮箱服务，如 smtp.qq.com；不用邮件告警就全部留空",
+    smtpPortHelp:"常用 465（SSL），部分邮箱用 587",
+    smtpUserHelp:"发件邮箱地址，如 you@qq.com",
+    smtpPasswordHelp:"填邮箱的授权码，不是登录密码（在邮箱设置里生成）",
+    emailToHelp:"告警邮件发到这个邮箱",
+    cpuThresholdHelp:"CPU 使用率超过这个百分比时告警",
+    diskThresholdHelp:"磁盘使用率超过这个百分比时告警",
+    expiryDaysHelp:"服务器到期前几天开始提醒续费",
     cpuThreshold:"CPU 告警阈值 %", diskThreshold:"磁盘告警阈值 %", expiryDaysLabel:"到期提前告警（天）",
     saveAlertSettings:"保存告警设置", sendTestAlert:"发送测试告警", toastAlertSaved:"告警设置已保存",
     toastAlertTestOk:"测试告警全部发送成功", toastAlertTestPartial:"测试告警部分失败，详情见下方", toastAlertTestNone:"还没有配置任何告警渠道",
@@ -158,10 +168,20 @@ const I18N = {
     apiTokenTitle:"Read-only API tokens", apiTokenSub:"For external systems calling GET endpoints; writes are rejected. Shown once at creation.",
     apiTokenName:"Name", apiTokenCreate:"Create token", apiTokenCreated:"Token created; save it now (shown once)",
     apiTokenRevoke:"Revoke", apiTokenRevoked:"API token revoked", lastUsed:"Last used", neverUsed:"Never used",
-    alertSettingsTitle:"Alert Settings", alertSettingsSub:"Configure alert delivery channels; leave blank to disable a channel. Changes apply immediately. Sending a test first saves the current form, then posts a test message to every configured channel.",
+    alertSettingsTitle:"Alert Settings", alertSettingsSub:"Configure alert delivery channels. Leave a channel blank to disable it — fill in only the one you use. Changes apply immediately. Sending a test first saves the current form, then posts a test message to every configured channel.",
     alertWebhook:"Generic webhook URL", alertWecom:"WeCom robot webhook", alertDingtalk:"DingTalk robot webhook", alertFeishu:"Feishu robot webhook",
     smtpHost:"SMTP host", smtpPort:"SMTP port", smtpUser:"SMTP username", smtpPassword:"SMTP password", emailTo:"Recipient email",
     smtpPasswordPh:"Leave blank to keep unchanged", smtpPasswordSetPh:"Set; leave blank to keep unchanged",
+    alertWebhookHelp:'Alerts POST JSON {"text":"..."} to this URL; use with your own relay',
+    alertRobotHelp:"The URL copied after adding a robot to a group chat; alerts go to that group",
+    smtpHelp:"Mail service for sending email, e.g. smtp.qq.com; leave all SMTP fields blank if unused",
+    smtpPortHelp:"Usually 465 (SSL); some providers use 587",
+    smtpUserHelp:"Sender email address, e.g. you@qq.com",
+    smtpPasswordHelp:"Use the mailbox app authorization code, not your login password",
+    emailToHelp:"Alert emails are sent to this address",
+    cpuThresholdHelp:"Alert when CPU usage exceeds this percentage",
+    diskThresholdHelp:"Alert when disk usage exceeds this percentage",
+    expiryDaysHelp:"Start reminding this many days before a server expires",
     cpuThreshold:"CPU alert threshold %", diskThreshold:"Disk alert threshold %", expiryDaysLabel:"Expiry warning (days ahead)",
     saveAlertSettings:"Save alert settings", sendTestAlert:"Send test alert", toastAlertSaved:"Alert settings saved",
     toastAlertTestOk:"Test alert delivered to all channels", toastAlertTestPartial:"Some test alerts failed; see details below", toastAlertTestNone:"No alert channel configured yet",
@@ -1669,19 +1689,19 @@ const app = createApp({
         <div style="padding:18px 20px">
           <p class="sub" style="margin:0 0 14px">{{ t('alertSettingsSub') }}</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-            <label class="field">{{ t('alertWebhook') }}<input class="input" v-model="alertForm.webhook_url" placeholder="https://…"></label>
-            <label class="field">{{ t('alertWecom') }}<input class="input" v-model="alertForm.wecom_url" placeholder="https://qyapi.weixin.qq.com/…"></label>
-            <label class="field">{{ t('alertDingtalk') }}<input class="input" v-model="alertForm.dingtalk_url" placeholder="https://oapi.dingtalk.com/…"></label>
-            <label class="field">{{ t('alertFeishu') }}<input class="input" v-model="alertForm.feishu_url" placeholder="https://open.feishu.cn/…"></label>
-            <label class="field">{{ t('smtpHost') }}<input class="input" v-model="alertForm.smtp_host" placeholder="smtp.example.com"></label>
-            <label class="field">{{ t('smtpPort') }}<input class="input" type="number" min="1" max="65535" v-model.number="alertForm.smtp_port"></label>
-            <label class="field">{{ t('smtpUser') }}<input class="input" v-model="alertForm.smtp_user" autocomplete="off"></label>
+            <label class="field">{{ t('alertWebhook') }}<input class="input" v-model="alertForm.webhook_url" placeholder="https://…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertWebhookHelp') }}</span></label>
+            <label class="field">{{ t('alertWecom') }}<input class="input" v-model="alertForm.wecom_url" placeholder="https://qyapi.weixin.qq.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field">{{ t('alertDingtalk') }}<input class="input" v-model="alertForm.dingtalk_url" placeholder="https://oapi.dingtalk.com/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field">{{ t('alertFeishu') }}<input class="input" v-model="alertForm.feishu_url" placeholder="https://open.feishu.cn/…"><span class="sub" style="display:block;margin-top:4px">{{ t('alertRobotHelp') }}</span></label>
+            <label class="field">{{ t('smtpHost') }}<input class="input" v-model="alertForm.smtp_host" placeholder="smtp.example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpHelp') }}</span></label>
+            <label class="field">{{ t('smtpPort') }}<input class="input" type="number" min="1" max="65535" v-model.number="alertForm.smtp_port"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpPortHelp') }}</span></label>
+            <label class="field">{{ t('smtpUser') }}<input class="input" v-model="alertForm.smtp_user" autocomplete="off"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpUserHelp') }}</span></label>
             <label class="field">{{ t('smtpPassword') }}<input class="input" type="password" v-model="alertForm.smtp_password" autocomplete="new-password"
-                   :placeholder="hasSmtpPassword ? t('smtpPasswordSetPh') : t('smtpPasswordPh')"></label>
-            <label class="field">{{ t('emailTo') }}<input class="input" v-model="alertForm.email_to" placeholder="you@example.com"></label>
-            <label class="field">{{ t('cpuThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.cpu_percent"></label>
-            <label class="field">{{ t('diskThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.disk_percent"></label>
-            <label class="field">{{ t('expiryDaysLabel') }}<input class="input" type="number" min="0" max="365" v-model.number="alertForm.expiry_days"></label>
+                   :placeholder="hasSmtpPassword ? t('smtpPasswordSetPh') : t('smtpPasswordPh')"><span class="sub" style="display:block;margin-top:4px">{{ t('smtpPasswordHelp') }}</span></label>
+            <label class="field">{{ t('emailTo') }}<input class="input" v-model="alertForm.email_to" placeholder="you@example.com"><span class="sub" style="display:block;margin-top:4px">{{ t('emailToHelp') }}</span></label>
+            <label class="field">{{ t('cpuThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.cpu_percent"><span class="sub" style="display:block;margin-top:4px">{{ t('cpuThresholdHelp') }}</span></label>
+            <label class="field">{{ t('diskThreshold') }}<input class="input" type="number" min="1" max="100" v-model.number="alertForm.disk_percent"><span class="sub" style="display:block;margin-top:4px">{{ t('diskThresholdHelp') }}</span></label>
+            <label class="field">{{ t('expiryDaysLabel') }}<input class="input" type="number" min="0" max="365" v-model.number="alertForm.expiry_days"><span class="sub" style="display:block;margin-top:4px">{{ t('expiryDaysHelp') }}</span></label>
           </div>
           <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
             <button class="btn primary" :disabled="alertBusy" @click="saveAlertSettings">{{ t('saveAlertSettings') }}</button>
