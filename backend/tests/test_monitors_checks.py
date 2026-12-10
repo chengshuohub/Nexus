@@ -136,6 +136,34 @@ def test_traffic_quota_alerts(isolated_database):
     assert server["monthly_quota_gb"] == 100
 
 
+def test_alert_state_survives_restart(isolated_database):
+    client = admin_client()
+    created = client.post("/api/servers", json={
+        "name": "restart-box", "host": "203.0.113.11", "monthly_quota_gb": 100})
+    server_id = created.json()["id"]
+    today = date.today().isoformat()
+    isolated_database.store.set_metadata("traffic-daily:" + server_id, json.dumps({
+        today: {"rx": 95.0, "tx": 0.0, "rx0": 0.0, "tx0": 0.0}}))
+    sent = alerts.check_once(isolated_database)
+    assert any("已达配额" in s for s in sent)
+    # state persisted to provider metadata
+    persisted = json.loads(isolated_database.get_metadata("alert-state"))
+    assert "quota90" in persisted[server_id]
+    # simulate panel restart: in-memory state gone, same database
+    alerts._state.clear()
+    alerts._state_provider = None
+    sent = alerts.check_once(isolated_database)
+    assert not any("已达配额" in s for s in sent)
+
+
+def test_alert_state_degrades_without_metadata():
+    class BareProvider:
+        def list_servers(self):
+            return []
+
+    assert alerts.check_once(BareProvider()) == []
+
+
 def test_monitor_uptime_percent_from_history(isolated_database):
     provider = isolated_database
     entry = provider.create_monitor("site", "http", "https://example.com/health", 5)

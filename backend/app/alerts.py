@@ -23,8 +23,52 @@ logger = logging.getLogger("vps-panel.alerts")
 _state = {}
 _lock = threading.Lock()
 
-
 _provider = None
+# Provider object the in-memory _state was loaded from; a different object
+# (panel restart, wizard hot-switch, tests) triggers a reload so already
+# alerted conditions are not re-sent after every restart.
+_state_provider = None
+_STATE_KEY = "alert-state"
+
+
+def _serialize_state() -> str:
+    return json.dumps(
+        {key: sorted(values) for key, values in _state.items() if values},
+        ensure_ascii=False, sort_keys=True)
+
+
+def _load_state(provider) -> None:
+    """Load persisted alert state from provider metadata (caller holds _lock).
+
+    Providers without metadata methods degrade to plain in-memory state.
+    """
+    global _state_provider
+    if _state_provider is provider:
+        return
+    _state.clear()
+    _state_provider = provider
+    if not hasattr(provider, "get_metadata"):
+        return
+    try:
+        raw = provider.get_metadata(_STATE_KEY)
+        data = json.loads(raw) if raw else {}
+        if isinstance(data, dict):
+            for key, values in data.items():
+                if isinstance(values, (list, tuple, set)):
+                    _state[str(key)] = {str(v) for v in values}
+    except Exception as exc:  # corrupt state must never break alerting
+        logger.warning("alert state load failed: %s", exc)
+        _state.clear()
+
+
+def _save_state(provider) -> None:
+    """Persist alert state to provider metadata (caller holds _lock)."""
+    if not hasattr(provider, "set_metadata"):
+        return
+    try:
+        provider.set_metadata(_STATE_KEY, _serialize_state())
+    except Exception as exc:
+        logger.warning("alert state save failed: %s", exc)
 
 
 def _send_email(text: str) -> None:
@@ -211,6 +255,8 @@ def check_once(provider) -> list:
     expiry_days = int(os.environ.get("VPS_PANEL_ALERT_EXPIRY_DAYS", "7"))
     sent = []
     with _lock:
+        _load_state(provider)
+        before = _serialize_state()
         for server in provider.list_servers():
             conditions = {}
             if server.status == "offline":
@@ -261,12 +307,16 @@ def check_once(provider) -> list:
         now = datetime.now(timezone.utc)
         sent.extend(_check_monitors(provider, now))
         sent.extend(_check_ping_checks(provider))
+        if _serialize_state() != before:
+            _save_state(provider)
     return sent
 
 
 def start_alert_loop(provider, interval_seconds: int = 60) -> None:
     global _provider
     _provider = provider
+    with _lock:
+        _load_state(provider)
     def loop():
         while True:
             try:
