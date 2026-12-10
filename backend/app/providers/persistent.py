@@ -110,6 +110,30 @@ class PersistentVpsProvider(VpsProvider):
         except Exception:
             pass
 
+    def queue_alert(self, text: str) -> None:
+        try:
+            self.initialize()
+            raw = self.store.get_metadata("alert-pending")
+            queue = json.loads(raw) if raw else []
+        except Exception:
+            queue = []
+        queue.append({"at": datetime.now(timezone.utc).isoformat(), "text": text})
+        try:
+            self.store.set_metadata("alert-pending", json.dumps(queue[-100:]))
+        except Exception:
+            pass
+
+    def pull_alerts(self) -> list:
+        self.initialize()
+        raw = self.store.get_metadata("alert-pending")
+        try:
+            queue = json.loads(raw) if raw else []
+        except ValueError:
+            queue = []
+        if queue:
+            self.store.set_metadata("alert-pending", "[]")
+        return queue
+
     def audit_log(self) -> list:
         self.initialize()
         raw = self.store.get_metadata("audit-log")

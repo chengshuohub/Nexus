@@ -19,10 +19,17 @@ _state = {}
 _lock = threading.Lock()
 
 
+_provider = None
+
+
 def _send(text: str) -> None:
+    # Always queue for pull-based delivery (e.g. Muse -> Telegram bot),
+    # and also POST to a webhook when one is configured.
+    if _provider is not None and hasattr(_provider, "queue_alert"):
+        _provider.queue_alert(text)
     url = os.environ.get("VPS_PANEL_ALERT_WEBHOOK_URL", "").strip()
     if not url:
-        logger.warning("ALERT (no webhook configured): %s", text)
+        logger.warning("ALERT queued: %s", text)
         return
     try:
         request = urllib.request.Request(
@@ -73,6 +80,8 @@ def check_once(provider) -> list:
 
 
 def start_alert_loop(provider, interval_seconds: int = 60) -> None:
+    global _provider
+    _provider = provider
     def loop():
         while True:
             try:

@@ -52,7 +52,7 @@ provider = build_provider()
 
 PUBLIC_API_PATHS = {
     "/health", "/api/auth/register", "/api/auth/token",
-    "/api/auth/status", "/api/agents/heartbeat",
+    "/api/auth/status", "/api/agents/heartbeat", "/api/alerts/pending",
 }
 
 def _tokens() -> TokenService:
@@ -297,6 +297,25 @@ def admin_reset_password(user_id: int, payload: PasswordReset) -> dict:
     if provider.get_user_by_id(user_id) is None:
         raise HTTPException(status_code=404, detail="User not found")
     provider.set_user_password(user_id, payload.new_password)
+    return {"ok": True}
+
+
+@app.get("/api/alerts/pending")
+def pull_pending_alerts(request: Request) -> list:
+    """Pull queued alerts with a shared key (for Muse -> Telegram relay)."""
+    import os as _os
+    import secrets as _secrets
+
+    expected = _os.environ.get("VPS_PANEL_ALERT_PULL_KEY", "")
+    provided = request.headers.get("x-alert-key", "")
+    if not expected or not _secrets.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Invalid alert key")
+    return provider.pull_alerts()
+
+
+@app.post("/api/admin/alerts/test")
+def test_alert() -> dict:
+    provider.queue_alert("✅ VPS 面板告警测试：通道已接通")
     return {"ok": True}
 
 
