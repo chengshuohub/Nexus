@@ -426,10 +426,13 @@ const app = createApp({
     }
     function installCommand(serverId, token) {
       const origin = window.location.origin;
-      return "curl -fsSL " + origin + "/agent/vps_agent.py -o /opt/vps_agent.py && " +
+      // Install under $HOME so the same command works on Linux and macOS
+      // without sudo (/opt and /var/log are not writable on a Mac).
+      return 'mkdir -p "$HOME/.vps-agent" && curl -fsSL ' + origin +
+        '/agent/vps_agent.py -o "$HOME/.vps-agent/vps_agent.py" && ' +
         "VPS_PANEL_URL='" + origin + "' VPS_AGENT_SERVER_ID='" + serverId +
-        "' VPS_AGENT_TOKEN='" + token + "' nohup python3 /opt/vps_agent.py " +
-        "> /var/log/vps-agent.log 2>&1 &";
+        "' VPS_AGENT_TOKEN='" + token + "' nohup python3 \"$HOME/.vps-agent/vps_agent.py\" " +
+        '> "$HOME/.vps-agent/vps-agent.log" 2>&1 &';
     }
     async function copyDeploy() {
       try {
