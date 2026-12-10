@@ -28,7 +28,7 @@ const I18N = {
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
     theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
-    switchTheme:"切换主题", switchLang:"切换语言"
+    switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方"
   },
   en: {
     overview:"Overview", servers:"Servers", usersAudit:"Users & Audit", refresh:"Refresh", userMgmt:"Users",
@@ -54,7 +54,7 @@ const I18N = {
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
     theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
-    switchTheme:"Switch theme", switchLang:"Switch language"
+    switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them"
   }
 };
 
@@ -993,13 +993,13 @@ const app = createApp({
         <p>{{ t('usersSub') }}</p></div></div>
       <section class="panel"><div class="panel-head"><h2>{{ t('createViewerTitle') }}</h2></div>
         <form @submit.prevent="createViewer" style="display:flex;gap:12px;flex-wrap:wrap;padding:18px 20px;align-items:end">
-          <label class="field" style="flex:1;min-width:160px">用户名
-            <input class="input" v-model="newUser.username" required placeholder="3-64 位字母、数字、_ . -"></label>
-          <label class="field" style="flex:1;min-width:160px">初始密码
-            <input class="input" type="text" v-model="newUser.password" required minlength="8" placeholder="至少 8 位，创建后告诉对方"></label>
+          <label class="field" style="flex:1;min-width:160px">{{ t('username') }}
+            <input class="input" v-model="newUser.username" required :placeholder="t('usernamePh')"></label>
+          <label class="field" style="flex:1;min-width:160px">{{ t('initPassword') }}
+            <input class="input" type="text" v-model="newUser.password" required minlength="8" :placeholder="t('initPasswordPh')"></label>
           <button class="btn primary">{{ t('createViewer') }}</button>
           <div v-if="newUserError" class="form-error" style="flex-basis:100%">{{ newUserError }}</div>
-          <p class="sub" style="flex-basis:100%;margin:0">该账号只能查看，不能修改或删除任何服务器。</p>
+          <p class="sub" style="flex-basis:100%;margin:0">{{ t('viewerOnly') }}</p>
         </form>
       </section>
       <section class="panel">
@@ -1007,16 +1007,16 @@ const app = createApp({
           <thead><tr><th>{{ t('user') }}</th><th>{{ t('role') }}</th><th>{{ t('registeredAt') }}</th><th>{{ t('assignRole') }}</th><th>{{ t('actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id">
-              <td><b>{{ u.username }}</b><span class="sub" v-if="user && u.id === user.id">（你）</span></td>
+              <td><b>{{ u.username }}</b><span class="sub" v-if="user && u.id === user.id">{{ t('you') }}</span></td>
               <td><span class="role-badge" :class="u.role">{{ ROLE_LABEL[u.role] }}</span></td>
               <td class="sub">{{ fmtDate(u.created_at) }}</td>
               <td>
                 <select class="input" style="width:auto;padding:7px 10px" :value="u.role"
                         :disabled="user && u.id === user.id"
                         @change="changeRole(u, $event.target.value)">
-                  <option value="viewer">查看者（只读）</option>
-                  <option value="operator">操作员（可管理服务器）</option>
-                  <option value="admin">管理员（全部权限）</option>
+                  <option value="viewer">{{ t('roleViewer') }}</option>
+                  <option value="operator">{{ t('roleOperator') }}</option>
+                  <option value="admin">{{ t('roleAdmin') }}</option>
                 </select>
               </td>
               <td>
@@ -1028,7 +1028,7 @@ const app = createApp({
         </table>
       </section>
       <section class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{{ t('auditLog') }}</h2><button class="btn small" @click="exportBackup">导出备份</button></div>
+        <div class="panel-head"><h2>{{ t('auditLog') }}</h2><button class="btn small" @click="exportBackup">{{ t('exportBackup') }}</button></div>
         <div v-if="!auditEntries.length" class="empty">{{ t('noRecords') }}</div>
         <table v-else>
           <thead><tr><th>{{ t('time') }}</th><th>{{ t('actor') }}</th><th>{{ t('action') }}</th><th>{{ t('target') }}</th></tr></thead>
