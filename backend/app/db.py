@@ -94,6 +94,15 @@ class ServerDatabase:
                 )"""
             )
             connection.execute(
+                """CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'viewer',
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
                 "CREATE INDEX IF NOT EXISTS ix_monitoring_history_server_sampled "
                 "ON monitoring_history (server_id, sampled_at)"
             )
@@ -332,5 +341,77 @@ class ServerDatabase:
                     source=row["source"],
                 ))
             return samples
+        finally:
+            connection.close()
+
+
+    # -- users ------------------------------------------------------------
+    @staticmethod
+    def _to_user(row) -> dict:
+        return {
+            "id": row["id"], "username": row["username"],
+            "password_hash": row["password_hash"], "role": row["role"],
+            "created_at": row["created_at"],
+        }
+
+    def create_user(self, username: str, password_hash: str, role: str):
+        from datetime import timezone
+        connection = self._connect()
+        try:
+            with connection:
+                cursor = connection.execute(
+                    "INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)",
+                    (username, password_hash, role, datetime.now(timezone.utc).isoformat()),
+                )
+                user_id = cursor.lastrowid
+            return self.get_user_by_id(user_id)
+        except sqlite3.IntegrityError:
+            return None
+        finally:
+            connection.close()
+
+    def get_user_by_username(self, username: str):
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                "SELECT * FROM users WHERE username = ?", (username,)
+            ).fetchone()
+            return self._to_user(row) if row else None
+        finally:
+            connection.close()
+
+    def get_user_by_id(self, user_id: int):
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                "SELECT * FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            return self._to_user(row) if row else None
+        finally:
+            connection.close()
+
+    def list_users(self) -> list:
+        connection = self._connect()
+        try:
+            rows = connection.execute("SELECT * FROM users ORDER BY id").fetchall()
+            return [self._to_user(row) for row in rows]
+        finally:
+            connection.close()
+
+    def set_user_role(self, user_id: int, role: str) -> bool:
+        connection = self._connect()
+        try:
+            with connection:
+                cursor = connection.execute(
+                    "UPDATE users SET role = ? WHERE id = ?", (role, user_id)
+                )
+                return cursor.rowcount == 1
+        finally:
+            connection.close()
+
+    def count_users(self) -> int:
+        connection = self._connect()
+        try:
+            return connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         finally:
             connection.close()

@@ -1,311 +1,473 @@
 "use strict";
 
-(() => {
-  const rows = document.getElementById("server-rows");
-  const search = document.getElementById("server-search");
-  const refreshButton = document.getElementById("refresh-button");
-  const statusFilter = document.getElementById("status-filter");
-  const regionFilter = document.getElementById("region-filter");
-  const pageSizeSelect = document.getElementById("page-size");
-  const formDialog = document.getElementById("server-form-dialog");
-  const serverForm = document.getElementById("server-form");
-  const agentTokenDialog = document.getElementById("agent-token-dialog");
-  const deleteDialog = document.getElementById("delete-dialog");
-  const dialog = document.getElementById("server-dialog");
-  let servers = [];
-  let currentPage = 1;
+// Nexus VPS panel — Vue 3 single-page app (no build step).
+const { createApp, ref, reactive, computed, onMounted, onUnmounted } = Vue;
 
-  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[char]));
-  const clampPercent = (value) => Math.max(0, Math.min(100, Number(value) || 0));
-  const percent = (value) => `${clampPercent(value).toFixed(1)}%`;
-  const progressWidth = (value) => `${clampPercent(value)}%`;
-  const statusText = (status) => ({ online: "在线", offline: "离线", unknown: "未知" }[status] || "未知");
-  const statusClass = (status) => (["online", "offline", "unknown"].includes(status) ? status : "unknown");
+const ROLE_LABEL = { viewer: "查看者", operator: "操作员", admin: "管理员" };
+const STATUS_LABEL = { online: "在线", offline: "离线", unknown: "未知" };
 
-  function metricCell(used, total, unit, label) {
-    const ratio = total > 0 ? Math.min(100, (used / total) * 100) : 0;
-    const color = ratio >= 90 ? "danger" : ratio >= 75 ? "warn" : "";
-    return `<div class="metric-cell"><div class="metric-line"><span>${percent(ratio)}</span><span>${used.toFixed(1)} / ${total.toFixed(1)} ${unit}</span></div><div class="meter-track" aria-label="${label} ${percent(ratio)}"><span class="${color}" style="width:${progressWidth(ratio)}"></span></div></div>`;
-  }
+const app = createApp({
+  setup() {
+    const loading = ref(true);
+    const authRequired = ref(false);
+    const user = ref(null);
+    const authMode = ref("login"); // login | register
+    const authForm = reactive({ username: "", password: "" });
+    const authError = ref("");
+    const authBusy = ref(false);
+    const theme = ref(localStorage.getItem("vps-panel-theme") || "dark");
 
-  function renderRows() {
-    const query = search.value.trim().toLowerCase();
-    const visible = servers.filter((server) => {
-      const matchesQuery = [server.name, server.host].join(" ").toLowerCase().includes(query);
-      const matchesStatus = statusFilter.value === "all" || server.status === statusFilter.value;
-      const matchesRegion = regionFilter.value === "all" || server.region === regionFilter.value;
-      return matchesQuery && matchesStatus && matchesRegion;
-    });
-    const pageSize = Number(pageSizeSelect.value) || 10;
-    const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
-    currentPage = Math.min(currentPage, pageCount);
-    const first = (currentPage - 1) * pageSize;
-    const pageServers = visible.slice(first, first + pageSize);
-    const shownFrom = visible.length ? first + 1 : 0;
-    const shownTo = Math.min(first + pageServers.length, visible.length);
-    document.getElementById("server-count").textContent = `显示 ${shownFrom}–${shownTo} / ${visible.length} 台服务器`;
-    document.getElementById("page-indicator").textContent = `${currentPage} / ${pageCount}`;
-    document.getElementById("previous-page").disabled = currentPage <= 1;
-    document.getElementById("next-page").disabled = currentPage >= pageCount;
-    if (!visible.length) {
-      rows.innerHTML = '<tr><td colspan="8" class="empty-state">没有符合条件的服务器</td></tr>';
-      return;
+    const view = ref("dashboard"); // dashboard | detail | users
+    const summary = ref({ total_servers: 0, online_servers: 0, offline_servers: 0, average_cpu_percent: 0 });
+    const servers = ref([]);
+    const search = ref("");
+    const statusFilter = ref("all");
+    const updatedAt = ref("");
+    const toast = ref("");
+    let toastTimer = null;
+
+    const detail = ref(null);
+    const history = ref({ points: [], source: "empty" });
+    const range = ref("1h");
+
+    const users = ref([]);
+
+    const formDialog = ref(null);
+    const tokenDialog = ref(null);
+    const editing = ref(null);
+    const form = reactive({ name: "", host: "", region: "", provider: "", notes: "", tags: "" });
+    const formError = ref("");
+    const deployCommand = ref("");
+
+    const canWrite = computed(() => !authRequired.value || (user.value && user.value.role !== "viewer"));
+    const isAdmin = computed(() => user.value && user.value.role === "admin");
+    const filtered = computed(() => servers.value.filter((s) => {
+      const q = search.value.trim().toLowerCase();
+      const matchQ = !q || (s.name + " " + s.host).toLowerCase().includes(q);
+      const matchS = statusFilter.value === "all" || s.status === statusFilter.value;
+      return matchQ && matchS;
+    }));
+
+    function showToast(message) {
+      toast.value = message;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.value = ""; }, 2800);
     }
-    rows.innerHTML = pageServers.map((server) => {
-      const metrics = server.metrics;
-      return `<tr data-server-id="${escapeHtml(server.id)}" tabindex="0" aria-label="查看 ${escapeHtml(server.name)} 详情">
-        <td><div class="server-cell"><span class="server-glyph">▤</span><span class="server-info"><strong>${escapeHtml(server.name)}</strong><small>${escapeHtml(server.host)}</small></span></div></td>
-        <td><span class="status ${statusClass(server.status)}"><i></i>${statusText(server.status)}</span></td>
-        <td><div class="config-summary">${server.cpu_cores > 0 ? `<strong>${server.cpu_cores} vCPU</strong><small>${escapeHtml(server.cpu_model || "CPU 型号未知")}</small><small>${metrics.memory_total_gb.toFixed(1)} GB · ${metrics.disk_total_gb.toFixed(1)} GB</small>` : "<strong>等待 Agent 上报</strong><small>部署 Agent 后显示硬件信息</small>"}</div></td>
-        <td>${metricCell(metrics.cpu_percent, 100, "%", "CPU")}</td>
-        <td>${metricCell(metrics.memory_used_gb, metrics.memory_total_gb, "GB", "内存")}</td>
-        <td>${metricCell(metrics.disk_used_gb, metrics.disk_total_gb, "GB", "磁盘")}</td>
-        <td class="region-cell">${escapeHtml(server.region || "等待探测")}</td><td class="row-actions"><button type="button" data-action="token" data-id="${escapeHtml(server.id)}" aria-label="重置 ${escapeHtml(server.name)} 的 Agent Token">Token</button><button type="button" data-action="edit" data-id="${escapeHtml(server.id)}" aria-label="编辑 ${escapeHtml(server.name)}">编辑</button><button type="button" class="delete-row-button" data-action="delete" data-id="${escapeHtml(server.id)}" aria-label="删除 ${escapeHtml(server.name)}">删除</button><span>›</span></td>
-      </tr>`;
-    }).join("");
-  }
-
-  function refreshRegions() {
-    const previous = regionFilter.value;
-    const regions = [...new Set(servers.map((server) => server.region))].sort((a, b) => a.localeCompare(b));
-    regionFilter.innerHTML = '<option value="all">全部地区</option>' + regions.map((region) => `<option value="${escapeHtml(region)}">${escapeHtml(region)}</option>`).join("");
-    regionFilter.value = regions.includes(previous) ? previous : "all";
-  }
-
-  function renderSummary(summary) {
-    document.getElementById("total-servers").textContent = summary.total_servers;
-    document.getElementById("online-servers").textContent = summary.online_servers;
-    document.getElementById("offline-servers").textContent = summary.offline_servers;
-    document.getElementById("average-cpu").textContent = Number(summary.average_cpu_percent).toFixed(1);
-    document.getElementById("average-cpu-bar").style.width = progressWidth(summary.average_cpu_percent);
-  }
-
-  async function showDetails(id) {
-    try {
-      const server = await window.VpsApi.server(id);
-      const metrics = server.metrics;
-      document.getElementById("server-detail-content").innerHTML = `<div class="detail-content">
-        <div class="detail-title"><span class="server-glyph">▤</span><div><h2>${escapeHtml(server.name)}</h2><p>${escapeHtml(server.host)} · ${escapeHtml(server.region)}</p></div><span class="status ${statusClass(server.status)}"><i></i>${statusText(server.status)}</span></div>
-        <div class="detail-grid">
-          <div class="detail-item"><span>CPU 使用率</span><strong>${Number(metrics.cpu_percent).toFixed(1)}%</strong></div>
-          <div class="detail-item"><span>运行时间</span><strong>${escapeHtml(server.uptime)}</strong></div>
-          <div class="detail-item"><span>内存使用</span><strong>${metrics.memory_used_gb.toFixed(1)} / ${metrics.memory_total_gb.toFixed(1)} GB</strong></div>
-          <div class="detail-item"><span>磁盘使用</span><strong>${metrics.disk_used_gb.toFixed(1)} / ${metrics.disk_total_gb.toFixed(1)} GB</strong></div>
-          <div class="detail-item"><span>操作系统</span><strong>${escapeHtml(server.operating_system)}</strong></div>
-          <div class="detail-item"><span>服务商</span><strong>${escapeHtml(server.provider)}</strong></div>
-        </div></div>`;
-      dialog.showModal();
-    } catch (error) { showToast(error.message); }
-  }
-
-  let toastTimer;
-  function showToast(message) {
-    const toast = document.getElementById("toast");
-    toast.textContent = message;
-    toast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
-  }
-
-  function setFormError(message) {
-    const error = document.getElementById("form-error");
-    error.textContent = message;
-    error.hidden = !message;
-  }
-
-  function validIpAddress(value) {
-    const host = value.trim();
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-      return host.split(".").every((part) => Number(part) <= 255 && String(Number(part)) === part);
+    function applyTheme() {
+      document.documentElement.dataset.theme = theme.value;
+      localStorage.setItem("vps-panel-theme", theme.value);
     }
-    if (!host.includes(":")) return false;
-    try { new URL(`http://[${host}]/`); return true; } catch (_) { return false; }
-  }
-
-  function setFormValue(name, value) {
-    const field = serverForm.elements.namedItem(name);
-    if (field) field.value = value == null ? "" : value;
-  }
-
-  function openServerForm(server) {
-    serverForm.reset();
-    setFormError("");
-    serverForm.dataset.serverId = server ? server.id : "";
-    document.getElementById("server-form-title").textContent = server ? "编辑服务器" : "添加服务器";
-    document.getElementById("form-submit").textContent = server ? "保存修改" : "添加服务器";
-    serverForm.querySelectorAll(".edit-only").forEach((field) => { field.hidden = !server; });
-    if (server) {
-      setFormValue("name", server.name);
-      setFormValue("host", server.host);
-      setFormValue("region", server.region);
-      setFormValue("provider", server.provider);
-      setFormValue("notes", server.notes || "");
-      setFormValue("tags", (server.tags || []).join(", "));
+    function toggleTheme() {
+      theme.value = theme.value === "dark" ? "light" : "dark";
+      applyTheme();
     }
-    formDialog.showModal();
-  }
-
-  function formPayload() {
-    const value = (name) => {
-      const field = serverForm.elements.namedItem(name);
-      return field ? field.value.trim() : "";
+    const pct = (used, total) => (total > 0 ? Math.min(100, (used / total) * 100) : 0);
+    const meterClass = (value) => (value >= 90 ? "danger" : value >= 75 ? "warn" : "");
+    const fmtDate = (value) => {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
     };
-    const payload = {
-      name: value("name"),
-      host: value("host"),
-      notes: value("notes"),
-      tags: value("tags").split(",").map((tag) => tag.trim()).filter(Boolean)
-    };
-    if (serverForm.dataset.serverId) {
-      if (serverForm.elements.namedItem("region")) payload.region = value("region");
-      if (serverForm.elements.namedItem("provider")) payload.provider = value("provider");
+    function chartPoints(key, maxValue) {
+      const points = history.value.points || [];
+      if (!points.length) return "";
+      const values = points.map((p) => Number(p[key]) || 0);
+      const max = maxValue || Math.max(1, ...values) * 1.15;
+      return values.map((v, i) => {
+        const x = points.length <= 1 ? 0 : (i / (points.length - 1)) * 300;
+        const y = 104 - (Math.max(0, Math.min(max, v)) / max) * 96;
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" ");
     }
-    return payload;
-  }
 
-  async function saveServer(event) {
-    event.preventDefault();
-    setFormError("");
-    if (!serverForm.reportValidity()) return;
-    const payload = formPayload();
-    if (!validIpAddress(payload.host)) {
-      setFormError("请输入有效的 IPv4 或 IPv6 地址。");
-      return;
+    async function loadDashboard() {
+      const [sum, list] = await Promise.all([VpsApi.summary(), VpsApi.servers()]);
+      summary.value = sum;
+      servers.value = list;
+      updatedAt.value = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
-    const editingId = serverForm.dataset.serverId;
-    const duplicate = servers.find((server) => server.id !== editingId && (
-      server.name.trim().toLowerCase() === payload.name.toLowerCase() ||
-      server.host.trim().toLowerCase() === payload.host.toLowerCase()
-    ));
-    if (duplicate) {
-      setFormError(`名称或 IP 已被“${duplicate.name}”使用。`);
-      return;
+    async function loadDetail(id) {
+      detail.value = await VpsApi.server(id);
+      history.value = await VpsApi.history(id, range.value);
     }
-    const submit = document.getElementById("form-submit");
-    submit.disabled = true;
-    let deployCommand = "";
-    try {
-      if (editingId) await window.VpsApi.updateServer(editingId, payload);
-      else {
-        const created = await window.VpsApi.createServer(payload);
-        deployCommand = "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
-          "export VPS_AGENT_SERVER_ID=\"" + created.id + "\"\n" +
-          "export VPS_AGENT_TOKEN=\"" + created.agent_token + "\"\n" +
+    async function loadUsers() {
+      users.value = await VpsApi.adminUsers();
+    }
+    async function refresh() {
+      try {
+        if (view.value === "detail" && detail.value) await loadDetail(detail.value.id);
+        else if (view.value === "users") await loadUsers();
+        else await loadDashboard();
+      } catch (error) { showToast(error.message); }
+    }
+
+    async function boot() {
+      applyTheme();
+      try {
+        const status = await VpsApi.authStatus();
+        authRequired.value = status.auth_required;
+        user.value = status.user;
+        if (!authRequired.value || user.value) {
+          const match = window.location.pathname.match(/^\/servers\/(.+)$/);
+          if (match) {
+            view.value = "detail";
+            await loadDetail(decodeURIComponent(match[1]));
+          } else {
+            await loadDashboard();
+          }
+        }
+      } catch (error) { showToast(error.message); }
+      loading.value = false;
+    }
+
+    async function submitAuth() {
+      authError.value = "";
+      authBusy.value = true;
+      try {
+        if (authMode.value === "register") {
+          await VpsApi.register(authForm.username.trim(), authForm.password);
+          showToast("注册成功，默认查看权限，请登录");
+          authMode.value = "login";
+        } else {
+          user.value = await VpsApi.login(authForm.username.trim(), authForm.password);
+          authForm.password = "";
+          view.value = "dashboard";
+          await loadDashboard();
+        }
+      } catch (error) { authError.value = error.message; }
+      authBusy.value = false;
+    }
+    function logout() {
+      VpsApi.setToken("");
+      user.value = null;
+      view.value = "dashboard";
+    }
+    window.addEventListener("vps-auth-expired", () => { user.value = null; });
+
+    function openDetail(server) {
+      view.value = "detail";
+      history.replaceState(null, "", "/servers/" + encodeURIComponent(server.id));
+      loadDetail(server.id).catch((e) => showToast(e.message));
+    }
+    function backToDashboard() {
+      view.value = "dashboard";
+      history.replaceState(null, "", "/");
+      loadDashboard().catch((e) => showToast(e.message));
+    }
+    function openUsers() {
+      view.value = "users";
+      loadUsers().catch((e) => showToast(e.message));
+    }
+    async function changeRange(next) {
+      range.value = next;
+      if (detail.value) {
+        try { history.value = await VpsApi.history(detail.value.id, next); }
+        catch (error) { showToast(error.message); }
+      }
+    }
+    async function changeRole(target, role) {
+      try {
+        await VpsApi.setUserRole(target.id, role);
+        target.role = role;
+        showToast("已将 " + target.username + " 设为" + ROLE_LABEL[role]);
+      } catch (error) { showToast(error.message); await loadUsers(); }
+    }
+
+    function openForm(server) {
+      editing.value = server || null;
+      formError.value = "";
+      Object.assign(form, server ? {
+        name: server.name, host: server.host, region: server.region || "",
+        provider: server.provider || "", notes: server.notes || "",
+        tags: (server.tags || []).join(", ")
+      } : { name: "", host: "", region: "", provider: "", notes: "", tags: "" });
+      formDialog.value.showModal();
+    }
+    async function submitForm() {
+      formError.value = "";
+      const payload = {
+        name: form.name.trim(), host: form.host.trim(),
+        notes: form.notes.trim(),
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean)
+      };
+      if (editing.value) { payload.region = form.region.trim(); payload.provider = form.provider.trim(); }
+      try {
+        if (editing.value) {
+          await VpsApi.updateServer(editing.value.id, payload);
+          showToast("服务器配置已更新");
+        } else {
+          const created = await VpsApi.createServer(payload);
+          deployCommand.value =
+            'export VPS_PANEL_URL="' + window.location.origin + '"\n' +
+            'export VPS_AGENT_SERVER_ID="' + created.id + '"\n' +
+            'export VPS_AGENT_TOKEN="' + created.agent_token + '"\n' +
+            "python3 agent/vps_agent.py";
+          tokenDialog.value.showModal();
+          showToast("服务器已添加");
+        }
+        formDialog.value.close();
+        await refresh();
+      } catch (error) { formError.value = error.message; }
+    }
+    async function removeServer(server) {
+      if (!window.confirm("确定删除“" + server.name + "”（" + server.host + "）吗？此操作不可撤销。")) return;
+      try {
+        await VpsApi.deleteServer(server.id);
+        showToast("服务器记录已删除");
+        if (view.value === "detail") backToDashboard(); else await refresh();
+      } catch (error) { showToast(error.message); }
+    }
+    async function rotateToken(server) {
+      if (!window.confirm("重置“" + server.name + "”的 Agent Token？旧 Token 会立即失效。")) return;
+      try {
+        const result = await VpsApi.rotateAgentToken(server.id);
+        deployCommand.value =
+          'export VPS_PANEL_URL="' + window.location.origin + '"\n' +
+          'export VPS_AGENT_SERVER_ID="' + server.id + '"\n' +
+          'export VPS_AGENT_TOKEN="' + result.token + '"\n' +
           "python3 agent/vps_agent.py";
-      }
-      formDialog.close();
-      if (deployCommand) {
-        document.getElementById("agent-deploy-command").value = deployCommand;
-        agentTokenDialog.showModal();
-      }
-      currentPage = 1;
-      await loadData();
-      showToast(editingId ? "服务器配置已更新。" : "服务器已添加。");
-    } catch (error) {
-      setFormError(error.message);
-    } finally { submit.disabled = false; }
-  }
-
-  function openDeleteConfirmation(server) {
-    deleteDialog.dataset.serverId = server.id;
-    document.getElementById("delete-message").textContent = `确定删除“${server.name}”（${server.host}）吗？`;
-    deleteDialog.showModal();
-  }
-
-  async function deleteSelectedServer() {
-    const serverId = deleteDialog.dataset.serverId;
-    const button = document.getElementById("delete-confirm");
-    button.disabled = true;
-    try {
-      await window.VpsApi.deleteServer(serverId);
-      deleteDialog.close();
-      await loadData();
-      showToast("服务器记录已删除。");
-    } catch (error) {
-      showToast(error.message);
-    } finally { button.disabled = false; }
-  }
-
-  function handleRowAction(event) {
-    const button = event.target.closest("button[data-action]");
-    if (!button) return;
-    event.stopPropagation();
-    const server = servers.find((item) => item.id === button.dataset.id);
-    if (!server) return;
-    if (button.dataset.action === "edit") openServerForm(server);
-    if (button.dataset.action === "delete") openDeleteConfirmation(server);
-    if (button.dataset.action === "token") rotateToken(server);
-  }
-
-
-  async function rotateToken(server) {
-    if (!window.confirm(`重置“${server.name}”的 Agent Token？旧 Token 会立即失效，需要用新命令重新部署 Agent。`)) return;
-    try {
-      const result = await window.VpsApi.rotateAgentToken(server.id);
-      document.getElementById("agent-deploy-command").value =
-        "export VPS_PANEL_URL=\"" + window.location.origin + "\"\n" +
-        "export VPS_AGENT_SERVER_ID=\"" + server.id + "\"\n" +
-        "export VPS_AGENT_TOKEN=\"" + result.token + "\"\n" +
-        "python3 agent/vps_agent.py";
-      agentTokenDialog.showModal();
-    } catch (error) { showToast(error.message); }
-  }
-
-  async function loadData() {
-    refreshButton.disabled = true;
-    try {
-      const [summary, serverList] = await Promise.all([window.VpsApi.summary(), window.VpsApi.servers()]);
-      renderSummary(summary);
-      servers = serverList;
-      refreshRegions();
-      renderRows();
-      document.getElementById("last-updated").textContent = `更新于 ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`;
-    } catch (error) {
-      rows.innerHTML = `<tr><td colspan="8" class="empty-state">无法加载数据：${escapeHtml(error.message)}</td></tr>`;
-      showToast("连接后端失败，请确认服务已启动。");
-    } finally { refreshButton.disabled = false; }
-  }
-
-  rows.addEventListener("click", (event) => {
-    if (event.target.closest("button[data-action]")) {
-      handleRowAction(event);
-      return;
+        tokenDialog.value.showModal();
+      } catch (error) { showToast(error.message); }
     }
-    const row = event.target.closest("tr[data-server-id]");
-    if (row) window.location.assign(`/servers/${encodeURIComponent(row.dataset.serverId)}`);
-  });
-  rows.addEventListener("keydown", (event) => {
-    if ((event.key === "Enter" || event.key === " ") && event.target.matches("tr[data-server-id]")) {
-      event.preventDefault();
-      window.location.assign(`/servers/${encodeURIComponent(event.target.dataset.serverId)}`);
-    }
-  });
-  search.addEventListener("input", () => { currentPage = 1; renderRows(); });
-  refreshButton.addEventListener("click", loadData);
-  statusFilter.addEventListener("change", () => { currentPage = 1; renderRows(); });
-  regionFilter.addEventListener("change", () => { currentPage = 1; renderRows(); });
-  pageSizeSelect.addEventListener("change", () => { currentPage = 1; renderRows(); });
-  document.getElementById("previous-page").addEventListener("click", () => { currentPage -= 1; renderRows(); });
-  document.getElementById("next-page").addEventListener("click", () => { currentPage += 1; renderRows(); });
-  document.getElementById("add-server").addEventListener("click", () => openServerForm(null));
-  serverForm.addEventListener("submit", saveServer);
-  document.getElementById("form-close").addEventListener("click", () => formDialog.close());
-  document.getElementById("form-cancel").addEventListener("click", () => formDialog.close());
-  document.getElementById("agent-token-close").addEventListener("click", () => agentTokenDialog.close());
-  document.getElementById("agent-token-done").addEventListener("click", () => agentTokenDialog.close());
-  agentTokenDialog.addEventListener("close", () => {
-    document.getElementById("agent-deploy-command").value = "";
-  });
-  document.getElementById("delete-close").addEventListener("click", () => deleteDialog.close());
-  document.getElementById("delete-cancel").addEventListener("click", () => deleteDialog.close());
-  document.getElementById("delete-confirm").addEventListener("click", deleteSelectedServer);
-  loadData();
-  // Keep the "real-time" view honest: refresh every 30s while visible and
-  // no dialog is open.
-  setInterval(() => {
-    if (document.hidden || document.querySelector("dialog[open]")) return;
-    loadData();
-  }, 30000);
-})();
+
+    let timer = null;
+    onMounted(() => {
+      boot();
+      timer = setInterval(() => {
+        if (!document.hidden && (!authRequired.value || user.value)) refresh();
+      }, 30000);
+    });
+    onUnmounted(() => clearInterval(timer));
+
+    return {
+      loading, authRequired, user, authMode, authForm, authError, authBusy, theme,
+      view, summary, servers, search, statusFilter, updatedAt, toast,
+      detail, history, range, users, formDialog, tokenDialog, editing, form,
+      formError, deployCommand, canWrite, isAdmin, filtered,
+      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints,
+      toggleTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
+      changeRange, changeRole, openForm, submitForm, removeServer, rotateToken, refresh
+    };
+  },
+  template: `
+  <div v-if="loading" class="auth-wrap"><p>加载中…</p></div>
+
+  <div v-else-if="authRequired && !user" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand"><span class="brand-mark">N</span>
+        <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
+      <h1>{{ authMode === 'login' ? '登录面板' : '注册账号' }}</h1>
+      <p>{{ authMode === 'login' ? '使用你的账号登录 VPS 管理面板。' : '新账号默认只有查看权限，管理员可为你分配更高权限。' }}</p>
+      <form @submit.prevent="submitAuth">
+        <label class="field">用户名
+          <input class="input" v-model="authForm.username" required autocomplete="username" placeholder="3-64 位字母、数字、_ . -">
+        </label>
+        <label class="field">密码
+          <input class="input" type="password" v-model="authForm.password" required minlength="8"
+                 :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" placeholder="至少 8 位">
+        </label>
+        <div v-if="authError" class="form-error">{{ authError }}</div>
+        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (authMode === 'login' ? '登录' : '注册') }}</button>
+      </form>
+      <div class="auth-switch" v-if="authMode === 'login'">还没有账号？
+        <button @click="authMode = 'register'; authError = ''">注册</button></div>
+      <div class="auth-switch" v-else>已有账号？
+        <button @click="authMode = 'login'; authError = ''">去登录</button></div>
+    </div>
+  </div>
+
+  <div v-else class="shell">
+    <header class="topbar">
+      <div class="brand" @click="backToDashboard"><span class="brand-mark">N</span>
+        <span><strong>nexus</strong><small>INFRASTRUCTURE</small></span></div>
+      <button class="btn" @click="refresh">↻ 刷新</button>
+      <button v-if="isAdmin" class="btn" :class="{active: view === 'users'}" @click="openUsers">用户管理</button>
+      <button class="btn" @click="toggleTheme">{{ theme === 'dark' ? '☀ 浅色' : '☾ 深色' }}</button>
+      <div v-if="user" class="user-chip">
+        <span>{{ user.username }}</span>
+        <span class="role-badge" :class="user.role">{{ ROLE_LABEL[user.role] }}</span>
+        <button class="btn small" @click="logout">退出</button>
+      </div>
+    </header>
+
+    <!-- dashboard -->
+    <template v-if="view === 'dashboard'">
+      <div class="page-head">
+        <div><h1>服务器总览</h1><p>监控你的基础设施运行状态与资源使用情况。</p></div>
+      </div>
+      <section class="stats">
+        <div class="stat"><div class="label">服务器总数</div><div class="value">{{ summary.total_servers }}</div></div>
+        <div class="stat"><div class="label">在线服务器</div><div class="value">{{ summary.online_servers }}</div></div>
+        <div class="stat"><div class="label">离线服务器</div><div class="value">{{ summary.offline_servers }}</div></div>
+        <div class="stat"><div class="label">平均 CPU 使用率</div>
+          <div class="value">{{ Number(summary.average_cpu_percent).toFixed(1) }}<small>%</small></div>
+          <div class="meter"><span :style="{width: summary.average_cpu_percent + '%'}"></span></div></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>服务器</h2>
+          <input class="input" v-model="search" type="search" placeholder="搜索名称或 IP…">
+          <select class="input" v-model="statusFilter">
+            <option value="all">全部状态</option><option value="online">在线</option>
+            <option value="offline">离线</option><option value="unknown">未知</option>
+          </select>
+          <button v-if="canWrite" class="btn primary" @click="openForm(null)">＋ 添加服务器</button>
+        </div>
+        <div v-if="!filtered.length" class="empty">没有符合条件的服务器</div>
+        <table v-else>
+          <thead><tr><th>服务器</th><th>状态</th><th class="hide-mobile">配置</th>
+            <th>CPU</th><th class="hide-mobile">内存</th><th class="hide-mobile">磁盘</th>
+            <th class="hide-mobile">区域</th><th v-if="canWrite"></th></tr></thead>
+          <tbody>
+            <tr v-for="s in filtered" :key="s.id" class="clickable" @click="openDetail(s)">
+              <td><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></td>
+              <td><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></td>
+              <td class="hide-mobile">
+                <template v-if="s.cpu_cores > 0"><b>{{ s.cpu_cores }} vCPU</b>
+                  <div class="sub">{{ s.cpu_model || 'CPU 型号未知' }}</div>
+                  <div class="sub">{{ s.metrics.memory_total_gb.toFixed(1) }} GB · {{ s.metrics.disk_total_gb.toFixed(1) }} GB</div>
+                </template>
+                <template v-else><b>等待 Agent 上报</b><div class="sub">部署 Agent 后显示硬件信息</div></template>
+              </td>
+              <td><div class="metric"><div class="line"><b>{{ s.metrics.cpu_percent.toFixed(1) }}%</b></div>
+                <div class="meter"><span :class="meterClass(s.metrics.cpu_percent)" :style="{width: s.metrics.cpu_percent + '%'}"></span></div></div></td>
+              <td class="hide-mobile"><div class="metric">
+                <div class="line"><b>{{ pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(1) }}%</b>
+                <span>{{ s.metrics.memory_used_gb.toFixed(1) }} / {{ s.metrics.memory_total_gb.toFixed(1) }} GB</span></div>
+                <div class="meter"><span :class="meterClass(pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb))"
+                  :style="{width: pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb) + '%'}"></span></div></div></td>
+              <td class="hide-mobile"><div class="metric">
+                <div class="line"><b>{{ pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(1) }}%</b>
+                <span>{{ s.metrics.disk_used_gb.toFixed(1) }} / {{ s.metrics.disk_total_gb.toFixed(1) }} GB</span></div>
+                <div class="meter"><span :class="meterClass(pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb))"
+                  :style="{width: pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb) + '%'}"></span></div></div></td>
+              <td class="hide-mobile">{{ s.region || '等待探测' }}</td>
+              <td v-if="canWrite" @click.stop>
+                <div class="row-actions">
+                  <button class="btn small" @click="rotateToken(s)">Token</button>
+                  <button class="btn small" @click="openForm(s)">编辑</button>
+                  <button class="btn small danger" @click="removeServer(s)">删除</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <div class="footer-note"><span>实时同步自 Agent · 每 30 秒自动刷新</span><span>更新于 {{ updatedAt }}</span></div>
+    </template>
+
+    <!-- detail -->
+    <template v-else-if="view === 'detail' && detail">
+      <div class="page-head">
+        <button class="btn" @click="backToDashboard">← 返回总览</button>
+        <div><h1>{{ detail.name }}</h1>
+          <p>{{ detail.host }} · {{ detail.region || '等待探测' }} ·
+            <span class="status" :class="detail.status"><i></i>{{ STATUS_LABEL[detail.status] }}</span></p></div>
+        <div class="range-group" style="margin-left:auto">
+          <button v-for="r in ['1h','6h','24h','7d']" :key="r" class="btn small"
+                  :class="{active: range === r}" @click="changeRange(r)">{{ r }}</button>
+        </div>
+      </div>
+      <section class="detail-grid">
+        <div class="chart-card"><h3>CPU 使用率</h3><div class="big">{{ detail.metrics.cpu_percent.toFixed(1) }}%</div>
+          <div class="sub">{{ detail.cpu_model || '等待 Agent 上报' }} · {{ detail.cpu_cores || '—' }} 核</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-violet" :points="chartPoints('cpu_percent', 100)"/></svg></div>
+        <div class="chart-card"><h3>内存</h3>
+          <div class="big">{{ pct(detail.metrics.memory_used_gb, detail.metrics.memory_total_gb).toFixed(1) }}%</div>
+          <div class="sub">{{ detail.metrics.memory_used_gb.toFixed(1) }} / {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-blue" :points="chartPoints('memory_percent', 100)"/></svg></div>
+        <div class="chart-card"><h3>磁盘</h3>
+          <div class="big">{{ pct(detail.metrics.disk_used_gb, detail.metrics.disk_total_gb).toFixed(1) }}%</div>
+          <div class="sub">{{ detail.metrics.disk_used_gb.toFixed(1) }} / {{ detail.metrics.disk_total_gb.toFixed(1) }} GB</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none"><polyline class="chart-line line-amber" :points="chartPoints('disk_percent', 100)"/></svg></div>
+        <div class="chart-card"><h3>网络速率</h3>
+          <div class="big">↑ {{ detail.metrics.network_upload_mb_s.toFixed(2) }} <small>MB/s</small></div>
+          <div class="sub">↓ {{ detail.metrics.network_download_mb_s.toFixed(2) }} MB/s</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <polyline class="chart-line line-green" :points="chartPoints('network_upload_mb_s')"/>
+            <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>实例信息</h2>
+          <span class="sub" v-if="history.source === 'simulated'">趋势为演示模拟数据</span>
+          <span class="sub" v-else-if="history.source === 'empty'">该时间范围暂无 Agent 采样记录</span>
+          <button v-if="canWrite" class="btn small" @click="openForm(detail)">编辑</button>
+          <button v-if="canWrite" class="btn small" @click="rotateToken(detail)">重置 Token</button>
+          <button v-if="canWrite" class="btn small danger" @click="removeServer(detail)">删除</button>
+        </div>
+        <div class="info-list">
+          <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
+          <div><div class="k">区域</div><div class="v">{{ detail.region || '—' }}</div></div>
+          <div><div class="k">服务商</div><div class="v">{{ detail.provider || '—' }}</div></div>
+          <div><div class="k">操作系统</div><div class="v">{{ detail.operating_system || '等待 Agent 上报' }}</div></div>
+          <div><div class="k">CPU 型号</div><div class="v">{{ detail.cpu_model || '等待 Agent 上报' }}</div></div>
+          <div><div class="k">运行时间</div><div class="v">{{ detail.uptime }}</div></div>
+          <div><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') || '—' }}</div></div>
+          <div><div class="k">备注</div><div class="v">{{ detail.notes || '—' }}</div></div>
+          <div><div class="k">创建时间</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
+          <div><div class="k">数据采集于</div><div class="v">{{ fmtDate(detail.metrics.collected_at) }}</div></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- admin users -->
+    <template v-else-if="view === 'users'">
+      <div class="page-head"><div><h1>用户管理</h1>
+        <p>新注册用户默认查看权限，管理员可在此分配角色。</p></div></div>
+      <section class="panel">
+        <table>
+          <thead><tr><th>用户</th><th>角色</th><th>注册时间</th><th>分配权限</th></tr></thead>
+          <tbody>
+            <tr v-for="u in users" :key="u.id">
+              <td><b>{{ u.username }}</b><span class="sub" v-if="user && u.id === user.id">（你）</span></td>
+              <td><span class="role-badge" :class="u.role">{{ ROLE_LABEL[u.role] }}</span></td>
+              <td class="sub">{{ fmtDate(u.created_at) }}</td>
+              <td>
+                <select class="input" style="width:auto;padding:7px 10px" :value="u.role"
+                        :disabled="user && u.id === user.id"
+                        @change="changeRole(u, $event.target.value)">
+                  <option value="viewer">查看者（只读）</option>
+                  <option value="operator">操作员（可管理服务器）</option>
+                  <option value="admin">管理员（全部权限）</option>
+                </select>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
+  </div>
+
+  <dialog ref="formDialog"><div class="dialog-body">
+    <h2>{{ editing ? '编辑服务器' : '添加服务器' }}</h2>
+    <form @submit.prevent="submitForm">
+      <label class="field">服务器名称 *<input class="input" v-model="form.name" required maxlength="100"></label>
+      <label class="field">公网 IP *<input class="input" v-model="form.host" required maxlength="255" placeholder="例如 203.0.113.10"></label>
+      <template v-if="editing">
+        <label class="field">所在地区<input class="input" v-model="form.region" maxlength="100"></label>
+        <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100"></label>
+      </template>
+      <label class="field">标签（逗号分隔）<input class="input" v-model="form.tags" placeholder="production, edge"></label>
+      <label class="field">备注<textarea class="input" v-model="form.notes" maxlength="2000" rows="3"></textarea></label>
+      <div v-if="formError" class="form-error">{{ formError }}</div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" @click="formDialog.close()">取消</button>
+        <button class="btn primary">{{ editing ? '保存修改' : '添加服务器' }}</button>
+      </div>
+    </form>
+  </div></dialog>
+
+  <dialog ref="tokenDialog"><div class="dialog-body">
+    <h2>Agent 部署命令</h2>
+    <p class="sub" style="margin-bottom:12px">完整 Token 仅展示一次，请妥善保存。在目标服务器上执行：</p>
+    <textarea class="input command" readonly v-model="deployCommand"></textarea>
+    <div class="dialog-actions">
+      <button class="btn primary" @click="tokenDialog.close(); deployCommand = ''">我已保存</button>
+    </div>
+  </div></dialog>
+
+  <div class="toast" :class="{show: toast}">{{ toast }}</div>
+  `
+});
+
+app.mount("#app");

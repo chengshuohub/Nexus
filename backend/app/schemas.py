@@ -129,3 +129,26 @@ class AgentHeartbeatResponse(BaseModel):
     server_id: str
     accepted: bool
     collected_at: datetime
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=256)
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    role: Literal["viewer", "operator", "admin"]
+    created_at: str = ""
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserOut
+
+
+class RoleUpdate(BaseModel):
+    role: Literal["viewer", "operator", "admin"]

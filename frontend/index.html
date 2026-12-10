@@ -4,60 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
-  <title>VPS 管理面板</title>
-  <script src="/assets/js/theme-init.js"></script>
+  <title>Nexus · VPS 管理面板</title>
   <link rel="stylesheet" href="/assets/css/app.css">
-  <link rel="stylesheet" href="/assets/css/theme.css">
 </head>
 <body>
-  <div class="background-photo" aria-hidden="true"></div>
-  <div class="background-shade" aria-hidden="true"></div>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="主导航">
-      <a class="brand" href="/" aria-label="Nexus 首页">
-        <span class="brand-mark">N</span><span class="brand-copy"><strong>nexus</strong><small>INFRASTRUCTURE</small></span>
-      </a>
-      <div class="nav-label">工作区</div>
-      <nav class="nav-list">
-        <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span>总览</a>
-      </nav>
-      <div class="sidebar-bottom"><div class="connection"><span class="pulse-dot"></span><span>实时监控</span></div></div>
-    </aside>
-
-    <main class="main-content" id="overview">
-      <header class="topbar"><div class="breadcrumb">工作区 <span>/</span> <strong>总览</strong></div><div class="topbar-actions"><span class="demo-badge"><i></i>实时监控</span><button class="icon-button" aria-label="通知">♧<b></b></button><button class="refresh-button topbar-refresh" id="refresh-button"><span>↻</span> 刷新数据</button><div class="theme-control"><button class="theme-settings-button" id="theme-settings-toggle" type="button" aria-expanded="false" aria-controls="theme-settings-panel"><span aria-hidden="true">◐</span><span class="theme-settings-label">主题与背景</span></button><section class="theme-popover" id="theme-settings-panel" aria-label="主题与背景设置" hidden><div class="theme-popover-head"><div><div class="eyebrow">APPEARANCE</div><h2>主题与背景</h2></div><button class="theme-popover-close" id="theme-settings-close" type="button" aria-label="关闭设置">×</button></div><div class="theme-mode-grid" role="group" aria-label="主题模式"><button class="theme-choice" type="button" data-theme-choice="dark" aria-pressed="false"><span class="theme-swatch swatch-dark"></span><span><strong>深色</strong><small>默认主题</small></span></button><button class="theme-choice" type="button" data-theme-choice="light" aria-pressed="false"><span class="theme-swatch swatch-light"></span><span><strong>浅色</strong><small>明亮清爽</small></span></button><button class="theme-choice" type="button" data-theme-choice="glass" aria-pressed="false"><span class="theme-swatch swatch-glass"></span><span><strong>毛玻璃</strong><small>适配照片</small></span></button></div><div class="theme-divider"></div><div class="background-actions"><button class="theme-action theme-upload" id="background-upload-button" type="button">上传本地照片</button><button class="theme-action" id="background-clear-button" type="button">清除背景</button></div><input id="background-upload" type="file" accept="image/*" hidden><div class="theme-status" id="theme-status" role="status" aria-live="polite">照片会压缩后仅保存在当前浏览器。</div><label class="range-row"><span>背景遮罩</span><output id="background-overlay-value">58%</output><input id="background-overlay" type="range" min="0" max="90" step="1" value="58"></label><label class="range-row"><span>背景模糊</span><output id="background-blur-value">8 px</output><input id="background-blur" type="range" min="0" max="24" step="1" value="8"></label><button class="theme-reset" id="theme-reset-button" type="button">恢复默认</button></section></div></div></header>
-      <section class="page-heading"><div><div class="eyebrow">INFRASTRUCTURE OVERVIEW</div><h1>服务器总览</h1><p>监控你的基础设施运行状态与资源使用情况。</p></div></section>
-
-      <section class="stats-grid" aria-label="服务器统计">
-        <article class="stat-card"><div class="stat-top"><span>服务器总数</span><span class="stat-icon violet">▤</span></div><div class="stat-value" id="total-servers">—</div><div class="stat-foot">已纳入管理的实例</div></article>
-        <article class="stat-card"><div class="stat-top"><span>在线服务器</span><span class="stat-icon green">⌁</span></div><div class="stat-value" id="online-servers">—</div><div class="stat-foot"><span class="live-indicator"></span>运行状态正常</div></article>
-        <article class="stat-card"><div class="stat-top"><span>离线服务器</span><span class="stat-icon amber">⌁</span></div><div class="stat-value" id="offline-servers">—</div><div class="stat-foot">需要关注的实例</div></article>
-        <article class="stat-card"><div class="stat-top"><span>平均 CPU 使用率</span><span class="stat-icon blue">⌁</span></div><div class="stat-value"><span id="average-cpu">—</span><small>%</small></div><div class="mini-track"><span id="average-cpu-bar"></span></div></article>
-      </section>
-
-      <section class="panel server-panel" id="servers">
-        <div class="panel-heading"><div><h2>服务器</h2><p>搜索、筛选并管理已登记的服务器。</p></div><div class="panel-tools"><label class="search-box"><span>⌕</span><input id="server-search" type="search" placeholder="搜索名称或 IP..." aria-label="搜索服务器名称或 IP"></label><select class="filter-button filter-select" id="status-filter" aria-label="按在线状态筛选"><option value="all">全部状态</option><option value="online">在线</option><option value="offline">离线</option><option value="unknown">未知</option></select><select class="filter-button filter-select" id="region-filter" aria-label="按地区筛选"><option value="all">全部地区</option></select><button class="add-server-button" id="add-server"><span>＋</span> 添加服务器</button></div></div>
-        <div class="table-wrap"><table><thead><tr><th>服务器</th><th>状态</th><th>配置</th><th>CPU</th><th>内存</th><th>磁盘</th><th>区域</th><th>操作</th></tr></thead><tbody id="server-rows"><tr><td colspan="8" class="empty-state">正在加载服务器数据…</td></tr></tbody></table></div>
-        <div class="panel-footer management-footer"><span id="server-count">显示 — 台服务器</span><div class="pagination"><label>每页<select id="page-size" aria-label="每页服务器数量"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select>条</label><button id="previous-page" aria-label="上一页" disabled>‹</button><span id="page-indicator">1 / 1</span><button id="next-page" aria-label="下一页" disabled>›</button></div><span class="mock-note"><i></i>实时同步自 Agent</span></div>
-      </section>
-      <footer class="page-footer"><span>VPS CONTROL CENTER <b>•</b> 本地演示</span><span id="last-updated">等待数据</span></footer>
-    </main>
-  </div>
-
-  <dialog class="detail-dialog" id="server-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><div id="server-detail-content"></div></dialog>
-  <dialog class="management-dialog" id="server-form-dialog" aria-labelledby="server-form-title"><button class="dialog-close" id="form-close" type="button" aria-label="关闭">×</button><div class="management-dialog-heading"><div class="eyebrow">SERVER CONFIGURATION</div><h2 id="server-form-title">添加服务器</h2><p>提交公网 IP 后部署 Agent；硬件和系统信息由 Agent 上报。</p></div><form id="server-form"><div class="form-grid">
-    <label>服务器名称 <span>*</span><input name="name" required maxlength="100" autocomplete="off"></label>
-    <label>公网 IP <span>*</span><input name="host" required maxlength="255" autocomplete="off" placeholder="例如 203.0.113.10"></label>
-    <label class="edit-only" hidden>所在地区<input name="region" maxlength="100" autocomplete="off"></label>
-    <label class="edit-only" hidden>服务商<input name="provider" maxlength="100" autocomplete="off"></label>
-    <label class="form-wide">标签 <small>用逗号分隔</small><input name="tags" autocomplete="off" placeholder="production, edge"></label>
-    <label class="form-wide">备注<textarea name="notes" maxlength="2000" rows="3" placeholder="可选"></textarea></label>
-  </div><div class="form-error" id="form-error" role="alert" hidden></div><div class="dialog-actions"><button class="cancel-button" id="form-cancel" type="button">取消</button><button class="primary-button" type="submit" id="form-submit">保存服务器</button></div></form></dialog>
-  <dialog class="management-dialog" id="agent-token-dialog" aria-labelledby="agent-token-title"><button class="dialog-close" id="agent-token-close" type="button" aria-label="关闭">×</button><div class="management-dialog-heading"><div class="eyebrow">AGENT DEPLOYMENT</div><h2 id="agent-token-title">部署命令</h2><p>完整 Token 仅展示一次，请妥善保存。关闭后将不再明文回显。</p></div><div class="form-grid"><label class="form-wide">命令<textarea id="agent-deploy-command" rows="8" readonly autocomplete="off" spellcheck="false"></textarea></label></div><div class="dialog-actions"><button class="primary-button" id="agent-token-done" type="button">我已保存</button></div></dialog>
-  <dialog class="management-dialog confirm-dialog" id="delete-dialog" aria-labelledby="delete-title"><button class="dialog-close" id="delete-close" type="button" aria-label="关闭">×</button><div class="management-dialog-heading"><div class="eyebrow danger-eyebrow">DELETE SERVER</div><h2 id="delete-title">确认删除服务器</h2><p id="delete-message"></p><p class="warning-copy">删除后服务器配置会从本地管理数据库移除，此操作不可撤销。</p></div><div class="dialog-actions"><button class="cancel-button" id="delete-cancel" type="button">取消</button><button class="danger-button" id="delete-confirm" type="button">删除服务器</button></div></dialog>
-  <div class="toast" id="toast" role="status"></div>
+  <div id="app"></div>
+  <script src="/assets/js/vendor/vue.global.prod.js"></script>
   <script src="/assets/js/api.js"></script>
-  <script src="/assets/js/theme.js"></script>
   <script src="/assets/js/dashboard.js"></script>
 </body>
 </html>

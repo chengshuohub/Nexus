@@ -82,3 +82,16 @@ class MonitoringHistoryRecord(Base):
         Index("ix_monitoring_history_server_sampled", "server_id", "sampled_at"),
         {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"},
     )
+
+
+class UserRecord(Base):
+    __tablename__ = "users"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
+
+    _timestamp_type = DateTime(timezone=True).with_variant(mysql.DATETIME(fsp=6), "mysql")
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="viewer")
+    created_at: Mapped[datetime] = mapped_column(_timestamp_type, nullable=False)

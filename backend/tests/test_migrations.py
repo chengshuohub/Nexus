@@ -81,7 +81,7 @@ def test_upgrade_repeat_downgrade_and_upgrade_again(sqlite_connection) -> None:
     assert {"servers", "app_metadata", "monitoring_history", "alembic_version"}.issubset(
         set(inspector.get_table_names())
     )
-    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002_server_sort_order"
+    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_users"
 
     differences = compare_metadata(
         MigrationContext.configure(
@@ -105,7 +105,7 @@ def test_upgrade_repeat_downgrade_and_upgrade_again(sqlite_connection) -> None:
 
     command.upgrade(config, "head")
     command.upgrade(config, "head")
-    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002_server_sort_order"
+    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_users"
     assert {"servers", "app_metadata", "monitoring_history"}.issubset(
         set(inspect(connection).get_table_names())
     )

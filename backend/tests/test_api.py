@@ -54,7 +54,7 @@ def test_health_and_dashboard_summary() -> None:
 def test_server_detail_page_supports_direct_navigation_and_refresh() -> None:
     response = client.get("/servers/vps-sg-01")
     assert response.status_code == 200
-    assert "服务器详情" in response.text
+    assert "vue.global.prod.js" in response.text
     assert client.get("/").status_code == 200
 
 

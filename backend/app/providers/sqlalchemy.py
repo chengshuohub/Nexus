@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import delete, func, select
+from datetime import timezone as _tz
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.db import DuplicateServerError
-from backend.app.models import AppMetadataRecord, MonitoringHistoryRecord, ServerRecord
+from backend.app.models import AppMetadataRecord, MonitoringHistoryRecord, ServerRecord, UserRecord
 from backend.app.providers.base import ServerStore, StoredMonitoringSample
 from backend.app.providers.persistent import PersistentVpsProvider
 from backend.app.schemas import Metrics, Server
@@ -237,6 +238,56 @@ class SQLAlchemyServerProvider:
                     source=row.source,
                 ))
             return samples
+
+
+    # -- users ------------------------------------------------------------
+    @staticmethod
+    def _to_user(row) -> dict:
+        return {
+            "id": row.id, "username": row.username,
+            "password_hash": row.password_hash, "role": row.role,
+            "created_at": row.created_at.isoformat() if row.created_at else "",
+        }
+
+    def create_user(self, username: str, password_hash: str, role: str):
+        try:
+            with self._factory().begin() as session:
+                row = UserRecord(
+                    username=username, password_hash=password_hash, role=role,
+                    created_at=datetime.now(_tz.utc).replace(tzinfo=None),
+                )
+                session.add(row)
+                session.flush()
+                return self._to_user(row)
+        except IntegrityError:
+            return None
+
+    def get_user_by_username(self, username: str):
+        with self._session() as session:
+            row = session.scalar(select(UserRecord).where(UserRecord.username == username))
+            return self._to_user(row) if row else None
+
+    def get_user_by_id(self, user_id: int):
+        with self._session() as session:
+            row = session.get(UserRecord, user_id)
+            return self._to_user(row) if row else None
+
+    def list_users(self) -> list:
+        with self._session() as session:
+            rows = session.scalars(select(UserRecord).order_by(UserRecord.id)).all()
+            return [self._to_user(row) for row in rows]
+
+    def set_user_role(self, user_id: int, role: str) -> bool:
+        with self._factory().begin() as session:
+            row = session.get(UserRecord, user_id)
+            if row is None:
+                return False
+            row.role = role
+            return True
+
+    def count_users(self) -> int:
+        with self._session() as session:
+            return session.scalar(select(func.count()).select_from(UserRecord)) or 0
 
 
 class SQLAlchemyVpsProvider(PersistentVpsProvider):

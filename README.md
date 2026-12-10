@@ -1,6 +1,6 @@
 # VPS 管理面板
 
-一个可通过 VPS Agent 获取真实主机指标的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 HTML、CSS 和原生 JavaScript。服务器配置默认保存到 SQLite，也支持显式切换到 MySQL。Agent 不使用 SSH，不保存密码或私钥。
+一个可通过 VPS Agent 获取真实主机指标的个人 VPS 管理面板，后端采用 Python + FastAPI，前端采用 Vue 3（本地 vendored，无构建步骤）。服务器配置默认保存到 SQLite，也支持显式切换到 MySQL。Agent 不使用 SSH，不保存密码或私钥。
 
 ## 功能
 
@@ -9,7 +9,7 @@
 - 独立服务器详情页，显示实例配置、网络速率和模拟历史趋势。
 - 服务器配置的添加、编辑、删除、搜索、筛选及分页管理。
 - SQLite 持久化服务器信息。默认不导入演示服务器；仅当设置 `VPS_PANEL_SEED_DEMO=1` 时，首次初始化才导入模拟服务器（趋势接口会以 `source: simulated` 标识）。
-- 深色响应式管理后台页面，支持查看服务器列表及详情。
+- Vue 3 单页应用：深色/浅色主题、服务器列表与详情、趋势图、用户管理。
 - SQLite 与 SQLAlchemy 数据提供器共享服务器、应用元数据和监控历史访问接口。
 - 默认使用 SQLite；MySQL Provider 可显式选择，但不会自动建表或运行 Alembic 迁移。
 - VPS Agent 可通过一次性 Token 上报真实硬件信息、心跳和资源指标；Agent 上报后，详情页显示真实 CPU、内存、磁盘、系统和在线状态。
@@ -33,9 +33,17 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 然后打开 <http://127.0.0.1:8000>。交互式 API 文档位于 <http://127.0.0.1:8000/docs>。
 
-### 面板登录（公网部署必读）
+### 面板登录与用户权限（OAuth2.0）
 
-设置环境变量 `VPS_PANEL_PASSWORD` 后，面板 API 需要登录（浏览器会弹出密码输入，登录态为 7 天 HttpOnly Cookie）；Agent 心跳接口不受影响，仍用各自的 Token 鉴权。**未设置该变量时登录保护关闭**，启动日志会警告，此时只应绑定 `127.0.0.1` 或通过 Tailscale 等私网访问，绝不要直接暴露到公网。
+面板使用 OAuth2.0 密码模式登录，用户数据保存在数据库 `users` 表（密码 PBKDF2 哈希存储），登录后签发 JWT 访问令牌。
+
+- **管理员种子账号**：启动时若设置了 `VPS_PANEL_ADMIN_PASSWORD`（或旧的 `VPS_PANEL_PASSWORD`），会自动创建管理员账号（用户名由 `VPS_PANEL_ADMIN_USERNAME` 指定，默认 `admin`）。公网部署务必设置。
+- **注册**：任何人可注册新账号，**默认只有查看权限**（只读），无法自选权限。
+- **角色**：`viewer` 查看者（只读）、`operator` 操作员（可增删改服务器、重置 Agent Token）、`admin` 管理员（全部权限 + 在「用户管理」页为用户分配角色）。
+- 全新安装且未设置管理员环境变量时，第一个注册的用户成为管理员，避免无人能分配权限；已有用户后注册一律为查看者。
+- Agent 心跳接口不受面板登录影响，仍用各自的 Token 鉴权。
+
+接口：`POST /api/auth/register` 注册、`POST /api/auth/token`（表单 `username`/`password`/`grant_type=password`）登录换令牌、`GET /api/auth/me` 当前用户、`GET /api/admin/users` 与 `PUT /api/admin/users/{id}/role` 管理员分配权限。
 
 开发调试可追加 `--reload`。公网部署时请使用反向代理或 Tailscale，不要把开发服务器直接暴露到互联网。
 

@@ -45,7 +45,7 @@ def test_models_create_on_temporary_sqlite_and_define_cascade(tmp_path) -> None:
     try:
         Base.metadata.create_all(engine)
         inspector = inspect(engine)
-        assert set(inspector.get_table_names()) == {"servers", "app_metadata", "monitoring_history"}
+        assert set(inspector.get_table_names()) == {"servers", "app_metadata", "monitoring_history", "users"}
         foreign_keys = inspector.get_foreign_keys("monitoring_history")
         assert foreign_keys[0]["options"]["ondelete"] == "CASCADE"
         assert any(

@@ -1,6 +1,14 @@
 "use strict";
 
+// API client with OAuth2 bearer-token handling.
 window.VpsApi = (() => {
+  const TOKEN_KEY = "vps-panel-token";
+  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
+  const setToken = (token) => {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  };
+
   function errorMessage(payload, status) {
     const detail = payload && payload.detail;
     if (typeof detail === "string" && detail) return detail;
@@ -10,59 +18,52 @@ window.VpsApi = (() => {
     return `请求失败 (${status})`;
   }
 
-  async function rawRequest(path, options) {
-    const response = await fetch(path, options);
+  async function request(path, options = {}) {
+    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(path, { ...options, headers });
     const payload = await response.json().catch(() => ({}));
-    return { response, payload };
-  }
-
-  let loginPromise = null;
-  function promptLogin() {
-    if (!loginPromise) {
-      loginPromise = (async () => {
-        const password = window.prompt("面板已开启登录保护，请输入面板密码：");
-        if (!password) return false;
-        const { response } = await rawRequest("/api/auth/login", {
-          method: "POST",
-          headers: { Accept: "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify({ password })
-        });
-        return response.ok;
-      })().finally(() => { loginPromise = null; });
-    }
-    return loginPromise;
-  }
-
-  async function request(path, options) {
-    let { response, payload } = await rawRequest(path, options);
-    if (response.status === 401 && path !== "/api/auth/login") {
-      if (await promptLogin()) {
-        ({ response, payload } = await rawRequest(path, options));
-      }
+    if (response.status === 401 && path !== "/api/auth/token") {
+      setToken("");
+      window.dispatchEvent(new CustomEvent("vps-auth-expired"));
     }
     if (!response.ok) throw new Error(errorMessage(payload, response.status));
     return payload;
   }
 
-  const get = (path) => request(path, { headers: { Accept: "application/json" } });
+  const get = (path) => request(path);
   const send = (path, method, body) => request(path, {
     method,
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 
   return {
-    get,
-    send,
-    summary() { return get("/api/dashboard/summary"); },
-    servers() { return get("/api/servers"); },
-    server(id) { return get(`/api/servers/${encodeURIComponent(id)}`); },
-    createServer(body) { return send("/api/servers", "POST", body); },
-    updateServer(id, body) { return send(`/api/servers/${encodeURIComponent(id)}`, "PUT", body); },
-    deleteServer(id) { return send(`/api/servers/${encodeURIComponent(id)}`, "DELETE"); },
-    rotateAgentToken(id) { return send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST"); },
-    history(id, range) {
-      return get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`);
-    }
+    getToken,
+    setToken,
+    authStatus: () => get("/api/auth/status"),
+    me: () => get("/api/auth/me"),
+    async login(username, password) {
+      const body = new URLSearchParams({ username, password, grant_type: "password" });
+      const payload = await request("/api/auth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      });
+      setToken(payload.access_token);
+      return payload.user;
+    },
+    register: (username, password) => send("/api/auth/register", "POST", { username, password }),
+    summary: () => get("/api/dashboard/summary"),
+    servers: () => get("/api/servers"),
+    server: (id) => get(`/api/servers/${encodeURIComponent(id)}`),
+    createServer: (body) => send("/api/servers", "POST", body),
+    updateServer: (id, body) => send(`/api/servers/${encodeURIComponent(id)}`, "PUT", body),
+    deleteServer: (id) => send(`/api/servers/${encodeURIComponent(id)}`, "DELETE"),
+    rotateAgentToken: (id) => send(`/api/servers/${encodeURIComponent(id)}/agent-token`, "POST"),
+    history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
+    adminUsers: () => get("/api/admin/users"),
+    setUserRole: (id, role) => send(`/api/admin/users/${id}/role`, "PUT", { role })
   };
 })();

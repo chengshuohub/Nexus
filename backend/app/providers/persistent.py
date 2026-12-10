@@ -427,3 +427,56 @@ class PersistentVpsProvider(VpsProvider):
                     sum(s.metrics.network_download_mb_s for s in samples) / count, 3),
             ))
         return HistoryResponse(server_id=server_id, range=range_key, points=points, source="agent")
+
+    # -- users / auth -------------------------------------------------------
+    def auth_enabled(self) -> bool:
+        """Auth is enforced once any user exists (admin is seeded from env)."""
+        self.initialize()
+        try:
+            return self.store.count_users() > 0
+        except Exception:
+            return False
+
+    def seed_admin_from_env(self) -> None:
+        """Create the bootstrap admin from VPS_PANEL_ADMIN_PASSWORD /
+        VPS_PANEL_PASSWORD if that user does not exist yet."""
+        password = os.environ.get("VPS_PANEL_ADMIN_PASSWORD") or os.environ.get(
+            "VPS_PANEL_PASSWORD", ""
+        )
+        if not password:
+            return
+        username = os.environ.get("VPS_PANEL_ADMIN_USERNAME", "admin").strip() or "admin"
+        self.initialize()
+        if self.store.get_user_by_username(username) is None:
+            from backend.app.auth import hash_password
+
+            self.store.create_user(username, hash_password(password), "admin")
+
+    def register_user(self, username: str, password: str):
+        """Register a new user. Role is always viewer, except the very first
+        user on a fresh install (no env-seeded admin) becomes admin so the
+        panel is not locked with nobody able to assign roles."""
+        from backend.app.auth import hash_password
+
+        with self._lock:
+            self.initialize()
+            role = "admin" if self.store.count_users() == 0 else "viewer"
+            return self.store.create_user(username, hash_password(password), role)
+
+    def authenticate_user(self, username: str, password: str):
+        from backend.app.auth import verify_password
+
+        self.initialize()
+        user = self.store.get_user_by_username(username)
+        if user is None or not verify_password(password, user["password_hash"]):
+            return None
+        return user
+
+    def list_users(self) -> list:
+        self.initialize()
+        return self.store.list_users()
+
+    def set_user_role(self, user_id: int, role: str) -> bool:
+        with self._lock:
+            self.initialize()
+            return self.store.set_user_role(user_id, role)

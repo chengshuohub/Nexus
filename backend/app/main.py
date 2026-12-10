@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator, Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -20,18 +20,22 @@ from backend.app.database import dispose_engine
 from backend.app.db import DuplicateServerError
 from backend.app.providers.factory import DEFAULT_SQLITE_PATH, build_provider
 from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
+from backend.app.auth import TOKEN_TTL_SECONDS, TokenService
 from backend.app.schemas import (
     AgentHeartbeat,
     AgentHeartbeatResponse,
     AgentTokenResponse,
     DashboardSummary,
     HistoryResponse,
-    LoginRequest,
     Metrics,
+    RegisterRequest,
+    RoleUpdate,
     Server,
     ServerCreate,
     ServerCreateResponse,
     ServerUpdate,
+    TokenResponse,
+    UserOut,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,37 +46,32 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 DATABASE_PATH = DEFAULT_SQLITE_PATH
 provider = build_provider()
 
-SESSION_COOKIE = "vps_panel_session"
-SESSION_TTL_SECONDS = 7 * 24 * 3600
-# Paths reachable without a panel login: health, login itself, and the Agent
-# heartbeat (which authenticates with its own per-server token).
-PUBLIC_API_PATHS = {"/health", "/api/auth/login", "/api/auth/status", "/api/agents/heartbeat"}
+PUBLIC_API_PATHS = {
+    "/health", "/api/auth/register", "/api/auth/token",
+    "/api/auth/status", "/api/agents/heartbeat",
+}
+
+def _tokens() -> TokenService:
+    return TokenService(provider)
 
 
-def _panel_password() -> str:
-    return os.environ.get("VPS_PANEL_PASSWORD", "")
+def _current_user(request: Request):
+    """Resolve the Bearer JWT to a fresh user record (role changes apply
+    immediately), or None."""
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return None
+    payload = _tokens().verify(header[7:].strip())
+    if payload is None:
+        return None
+    try:
+        return provider.store.get_user_by_id(int(payload["sub"]))
+    except (KeyError, ValueError, AttributeError):
+        return None
 
 
-def _session_token(password: str) -> str:
-    expiry = str(int(time.time()) + SESSION_TTL_SECONDS)
-    signature = hmac.new(
-        hashlib.sha256(password.encode()).digest(), expiry.encode(), hashlib.sha256
-    ).hexdigest()
-    return "{}.{}".format(expiry, signature)
-
-
-def _valid_session(request: Request) -> bool:
-    password = _panel_password()
-    if not password:
-        return True  # Auth disabled (local-only use); see README warning.
-    token = request.cookies.get(SESSION_COOKIE, "")
-    expiry, _, signature = token.partition(".")
-    if not expiry.isdigit() or int(expiry) < time.time():
-        return False
-    expected = hmac.new(
-        hashlib.sha256(password.encode()).digest(), expiry.encode(), hashlib.sha256
-    ).hexdigest()
-    return secrets.compare_digest(signature, expected)
+def _auth_enforced() -> bool:
+    return hasattr(provider, "auth_enabled") and provider.auth_enabled()
 
 
 class _RateLimiter:
@@ -102,10 +101,12 @@ _heartbeat_limiter = _RateLimiter(limit=240, window_seconds=60)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     try:
         provider.initialize()
-        if not _panel_password():
+        if hasattr(provider, "seed_admin_from_env"):
+            provider.seed_admin_from_env()
+        if not _auth_enforced():
             logger.warning(
-                "VPS_PANEL_PASSWORD is not set: panel login is DISABLED. "
-                "Set it before exposing the panel beyond localhost."
+                "No panel users exist yet: login is DISABLED until the first "
+                "user registers or VPS_PANEL_ADMIN_PASSWORD is set."
             )
         yield
     finally:
@@ -118,13 +119,19 @@ app = FastAPI(title="VPS 管理面板", version="0.2.0", lifespan=lifespan)
 
 @app.middleware("http")
 async def security_and_auth(request: Request, call_next):
-    if (
-        request.url.path.startswith("/api/")
-        and request.url.path not in PUBLIC_API_PATHS
-        and not _valid_session(request)
-    ):
-        response = JSONResponse(status_code=401, content={"detail": "Login required"})
-    else:
+    response = None
+    if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_API_PATHS:
+        if _auth_enforced():
+            user = _current_user(request)
+            if user is None:
+                response = JSONResponse(status_code=401, content={"detail": "Login required"})
+            elif request.url.path.startswith("/api/admin/") and user["role"] != "admin":
+                response = JSONResponse(status_code=403, content={"detail": "Admin role required"})
+            elif request.method not in ("GET", "HEAD") and user["role"] == "viewer":
+                response = JSONResponse(
+                    status_code=403, content={"detail": "Viewer role is read-only"}
+                )
+    if response is None:
         response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -163,41 +170,78 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+def _user_out(user: dict) -> UserOut:
+    return UserOut(
+        id=user["id"], username=user["username"], role=user["role"],
+        created_at=str(user.get("created_at", "")),
+    )
+
+
 @app.get("/api/auth/status")
 def auth_status(request: Request) -> dict:
+    user = _current_user(request)
     return {
-        "auth_required": bool(_panel_password()),
-        "authenticated": _valid_session(request),
+        "auth_required": _auth_enforced(),
+        "authenticated": user is not None,
+        "user": _user_out(user).model_dump() if user else None,
     }
 
 
-@app.post("/api/auth/login")
-def login(payload: LoginRequest, request: Request) -> JSONResponse:
-    password = _panel_password()
-    if not password:
-        return JSONResponse({"authenticated": True, "auth_required": False})
+@app.post("/api/auth/register", response_model=UserOut, status_code=201)
+def register(payload: RegisterRequest, request: Request) -> UserOut:
+    client = request.client.host if request.client else "unknown"
+    if not _login_limiter.allow("register:" + client):
+        raise HTTPException(status_code=429, detail="Too many attempts, try later")
+    user = provider.register_user(payload.username.strip(), payload.password)
+    if user is None:
+        raise HTTPException(status_code=409, detail="Username already exists")
+    return _user_out(user)
+
+
+@app.post("/api/auth/token", response_model=TokenResponse)
+def login_for_token(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    grant_type: str = Form(default="password"),
+) -> TokenResponse:
+    """OAuth2 resource-owner password flow."""
+    if grant_type != "password":
+        raise HTTPException(status_code=400, detail="Unsupported grant_type")
     client = request.client.host if request.client else "unknown"
     if not _login_limiter.allow(client):
         raise HTTPException(status_code=429, detail="Too many login attempts, try later")
-    if not secrets.compare_digest(payload.password, password):
-        raise HTTPException(status_code=401, detail="Incorrect password")
-    response = JSONResponse({"authenticated": True, "auth_required": True})
-    response.set_cookie(
-        SESSION_COOKIE,
-        _session_token(password),
-        max_age=SESSION_TTL_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=request.url.scheme == "https",
+    user = provider.authenticate_user(username.strip(), password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Incorrect username or password")
+    return TokenResponse(
+        access_token=_tokens().issue(user),
+        expires_in=TOKEN_TTL_SECONDS,
+        user=_user_out(user),
     )
-    return response
 
 
-@app.post("/api/auth/logout")
-def logout() -> JSONResponse:
-    response = JSONResponse({"authenticated": False})
-    response.delete_cookie(SESSION_COOKIE)
-    return response
+@app.get("/api/auth/me", response_model=UserOut)
+def me(request: Request) -> UserOut:
+    user = _current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Login required")
+    return _user_out(user)
+
+
+@app.get("/api/admin/users", response_model=list[UserOut])
+def admin_list_users() -> list[UserOut]:
+    return [_user_out(user) for user in provider.list_users()]
+
+
+@app.put("/api/admin/users/{user_id}/role", response_model=UserOut)
+def admin_set_role(user_id: int, payload: RoleUpdate, request: Request) -> UserOut:
+    current = _current_user(request)
+    if current is not None and current["id"] == user_id and payload.role != "admin":
+        raise HTTPException(status_code=400, detail="You cannot demote yourself")
+    if not provider.set_user_role(user_id, payload.role):
+        raise HTTPException(status_code=404, detail="User not found")
+    return _user_out(provider.store.get_user_by_id(user_id))
 
 
 @app.get("/api/dashboard/summary", response_model=DashboardSummary)

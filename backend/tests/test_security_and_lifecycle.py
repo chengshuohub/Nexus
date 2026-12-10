@@ -22,6 +22,7 @@ def isolated_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     provider.initialize()
     monkeypatch.setattr(main, "provider", provider)
     monkeypatch.delenv("VPS_PANEL_PASSWORD", raising=False)
+    monkeypatch.delenv("VPS_PANEL_ADMIN_PASSWORD", raising=False)
     return provider
 
 
@@ -45,20 +46,56 @@ def heartbeat(client: TestClient, server_id: str, token: str, **overrides) -> ob
     return client.post("/api/agents/heartbeat", json=payload)
 
 
-def test_panel_password_protects_api_but_not_heartbeat(monkeypatch) -> None:
-    monkeypatch.setenv("VPS_PANEL_PASSWORD", "correct-horse")
+def login(client: TestClient, username: str, password: str):
+    return client.post(
+        "/api/auth/token",
+        data={"username": username, "password": password, "grant_type": "password"},
+    )
+
+
+def test_oauth2_register_login_and_roles(monkeypatch) -> None:
+    monkeypatch.setenv("VPS_PANEL_ADMIN_PASSWORD", "admin-secret-123")
+    main.provider.seed_admin_from_env()
     client = TestClient(app)
+    # Unauthenticated API access is rejected once users exist.
     assert client.get("/api/servers").status_code == 401
     assert client.get("/health").status_code == 200
     # Heartbeat uses its own token auth, not the panel login.
     response = heartbeat(client, "missing", "whatever")
     assert response.status_code == 401
     assert "Agent token" in response.json()["detail"]
-    assert client.post("/api/auth/login", json={"password": "wrong"}).status_code == 401
+    # Registering always yields the viewer role.
+    registered = client.post(
+        "/api/auth/register", json={"username": "alice", "password": "alice-pass-123"}
+    )
+    assert registered.status_code == 201
+    assert registered.json()["role"] == "viewer"
     assert client.post(
-        "/api/auth/login", json={"password": "correct-horse"}
-    ).status_code == 200
-    assert client.get("/api/servers").status_code == 200
+        "/api/auth/register", json={"username": "alice", "password": "alice-pass-123"}
+    ).status_code == 409
+    # Wrong password rejected, correct password issues a bearer token.
+    assert login(client, "alice", "wrong-password").status_code == 401
+    token = login(client, "alice", "alice-pass-123").json()["access_token"]
+    viewer = {"Authorization": "Bearer " + token}
+    assert client.get("/api/servers", headers=viewer).status_code == 200
+    # Viewer is read-only and cannot manage users.
+    assert client.post(
+        "/api/servers", json={"name": "x", "host": "203.0.113.1"}, headers=viewer
+    ).status_code == 403
+    assert client.get("/api/admin/users", headers=viewer).status_code == 403
+    # Admin can promote alice to operator; the same token then gains write access.
+    admin_token = login(client, "admin", "admin-secret-123").json()["access_token"]
+    admin = {"Authorization": "Bearer " + admin_token}
+    users = client.get("/api/admin/users", headers=admin).json()
+    alice_id = next(u["id"] for u in users if u["username"] == "alice")
+    promoted = client.put(
+        "/api/admin/users/{}/role".format(alice_id),
+        json={"role": "operator"}, headers=admin,
+    )
+    assert promoted.json()["role"] == "operator"
+    assert client.post(
+        "/api/servers", json={"name": "op-server", "host": "203.0.113.9"}, headers=viewer
+    ).status_code == 201
 
 
 def test_security_headers_present() -> None:
