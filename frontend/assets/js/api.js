@@ -106,7 +106,11 @@ window.VpsApi = (() => {
     history: (id, range) => get(`/api/servers/${encodeURIComponent(id)}/metrics/history?range=${encodeURIComponent(range)}`),
     monthlyTraffic: (id) => get(`/api/servers/${encodeURIComponent(id)}/traffic/monthly`),
     adminUsers: () => get("/api/admin/users"),
-    audit: () => get("/api/admin/audit"),
+    audit: (page, pageSize, category) => {
+      const q = new URLSearchParams({ page: page || 1, page_size: pageSize || 20 });
+      if (category && category !== "all") q.set("category", category);
+      return get("/api/admin/audit?" + q.toString());
+    },
     dashboardTrend: () => get("/api/dashboard/trend?range=24h"),
     monitors: () => get("/api/monitors"),
     createMonitor: (body) => send("/api/monitors", "POST", body),

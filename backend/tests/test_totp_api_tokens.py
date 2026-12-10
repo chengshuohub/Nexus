@@ -46,7 +46,7 @@ def test_login_audit_success_and_failure():
     client = admin_client()
     assert login(TestClient(app), password="wrong-pass-123").status_code == 401
     audit = client.get("/api/admin/audit").json()
-    actions = [(e["actor"], e["action"]) for e in audit]
+    actions = [(e["actor"], e["action"]) for e in audit["items"]]
     assert ("root", "登录成功") in actions
     assert ("root", "登录失败") in actions
 
@@ -108,3 +108,29 @@ def test_history_csv_export():
     assert "attachment" in response.headers["content-disposition"]
     assert response.text.splitlines()[0].startswith("timestamp,cpu_percent")
     assert client.get("/api/servers/nope/history.csv").status_code == 404
+
+
+def test_audit_pagination_and_categories(isolated_database):
+    client = admin_client()
+    provider = isolated_database
+    for action in ("添加服务器", "删除服务器", "创建用户", "绑定双因素认证",
+                   "添加服务探活", "某种未知操作"):
+        provider.audit("root", action, "x")
+    body = client.get("/api/admin/audit?page=1&page_size=3").json()
+    assert body["page"] == 1 and body["page_size"] == 3
+    assert len(body["items"]) == 3
+    assert body["total"] >= 6
+    assert body["categories"]["server"] == 2
+    assert body["categories"]["user"] >= 1
+    assert body["categories"]["security"] == 1
+    assert body["categories"]["monitor"] == 1
+    assert body["categories"]["other"] == 1
+    assert body["categories"]["login"] >= 1
+    page2 = client.get("/api/admin/audit?page=2&page_size=3").json()
+    assert page2["items"] and page2["items"] != body["items"]
+    servers = client.get("/api/admin/audit?category=server").json()
+    assert servers["total"] == 2
+    assert all(e["category"] == "server" for e in servers["items"])
+    capped = client.get("/api/admin/audit?page_size=500").json()
+    assert capped["page_size"] == 100
+    assert client.get("/api/admin/audit?category=nope").status_code == 400

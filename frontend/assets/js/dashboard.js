@@ -23,7 +23,7 @@ const I18N = {
     usersTitle:"用户管理", usersSub:"新注册用户默认查看权限，管理员可在此分配角色。",
     createViewerTitle:"为他人创建查看账号", username:"用户名", initPassword:"初始密码",
     createViewer:"创建查看账号", user:"用户", role:"角色", registeredAt:"注册时间",
-    assignRole:"分配权限", actions:"操作", auditLog:"操作审计日志", noRecords:"暂无记录",
+    assignRole:"分配权限", actions:"操作", auditLog:"操作审计日志", noRecords:"暂无记录", auditCatAll:"全部", auditCatLogin:"登录", auditCatServer:"服务器", auditCatUser:"用户", auditCatSecurity:"安全", auditCatMonitor:"监控", auditCatOther:"其他", auditPageInfo:"第 {p} / {c} 页，共 {n} 条",
     time:"时间", actor:"操作者", action:"操作", target:"对象", resetPassword:"重置密码", you:"（你）",
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
     theme_system:"跟随系统", theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
@@ -97,7 +97,7 @@ const I18N = {
     usersTitle:"User Management", usersSub:"New users are viewers by default; admins assign roles here.",
     createViewerTitle:"Create a viewer account", username:"Username", initPassword:"Initial password",
     createViewer:"Create viewer", user:"User", role:"Role", registeredAt:"Registered",
-    assignRole:"Assign role", actions:"Actions", auditLog:"Audit Log", noRecords:"No records",
+    assignRole:"Assign role", actions:"Actions", auditLog:"Audit Log", noRecords:"No records", auditCatAll:"All", auditCatLogin:"Login", auditCatServer:"Servers", auditCatUser:"Users", auditCatSecurity:"Security", auditCatMonitor:"Monitoring", auditCatOther:"Other", auditPageInfo:"Page {p} / {c}, {n} entries",
     time:"Time", actor:"Actor", action:"Action", target:"Target", resetPassword:"Reset password", you:"(you)",
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
     theme_system:"Follow system", theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
@@ -233,6 +233,14 @@ const app = createApp({
     const providerFilter = ref("all");
     const tagFilter = ref("all");
     const auditEntries = ref([]);
+    const auditCategory = ref("all");
+    const auditPage = ref(1);
+    const auditTotal = ref(0);
+    const auditCategories = ref({});
+    const AUDIT_PAGE_SIZE = 20;
+    const auditPageCount = computed(() =>
+      Math.max(1, Math.ceil(auditTotal.value / AUDIT_PAGE_SIZE)));
+    const AUDIT_CATS = ["all", "login", "server", "user", "security", "monitor", "other"];
     const monitors = ref([]);
     const pingChecks = ref([]);
     const monitorForm = reactive({ name: "", type: "http", target: "", interval_minutes: 5 });
@@ -528,9 +536,32 @@ const app = createApp({
       trend.value = await VpsApi.history(id, range.value);
       try { monthly.value = await VpsApi.monthlyTraffic(id); } catch (_) { monthly.value = []; }
     }
+    async function loadAudit() {
+      try {
+        const body = await VpsApi.audit(auditPage.value, AUDIT_PAGE_SIZE, auditCategory.value);
+        auditEntries.value = body.items || [];
+        auditTotal.value = body.total || 0;
+        auditCategories.value = body.categories || {};
+        if (auditPage.value > auditPageCount.value) {
+          auditPage.value = auditPageCount.value;
+          if (auditTotal.value) return loadAudit();
+        }
+      } catch (_) { auditEntries.value = []; auditTotal.value = 0; }
+    }
+    function changeAuditCategory(value) {
+      auditCategory.value = value;
+      auditPage.value = 1;
+      loadAudit();
+    }
+    function auditGoPage(delta) {
+      const next = auditPage.value + delta;
+      if (next < 1 || next > auditPageCount.value) return;
+      auditPage.value = next;
+      loadAudit();
+    }
     async function loadUsers() {
       users.value = await VpsApi.adminUsers();
-      try { auditEntries.value = await VpsApi.audit(); } catch (_) { auditEntries.value = []; }
+      await loadAudit();
       try { totpEnabled.value = (await VpsApi.totpStatus()).enabled; } catch (_) {}
       try { apiTokens.value = await VpsApi.apiTokens(); } catch (_) { apiTokens.value = []; }
     }
@@ -1041,7 +1072,7 @@ const app = createApp({
 
     return {
       loading, authRequired, needsSetup, needsDeploy, demoMode, versionInfo, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
-      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
+      view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, auditCategory, auditPage, auditTotal, auditCategories, auditPageCount, AUDIT_CATS, changeAuditCategory, auditGoPage, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, modal, closeModal, submitModal, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount, groupMode, setGroupMode, grouped, upgradeAgent,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
@@ -1564,12 +1595,22 @@ const app = createApp({
         </table>
       </section>
       <section class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{{ t('auditLog') }}</h2><button class="btn small" @click="exportBackup">{{ t('exportBackup') }}</button></div>
+        <div class="panel-head"><h2>{{ t('auditLog') }}</h2>
+          <span style="display:flex;gap:10px;align-items:center">
+            <select class="input" style="width:auto;padding:7px 10px" :value="auditCategory"
+                    @change="changeAuditCategory($event.target.value)">
+              <option v-for="cat in AUDIT_CATS" :key="cat" :value="cat">
+                {{ t('auditCat' + cat[0].toUpperCase() + cat.slice(1)) }}<template v-if="cat !== 'all'"> ({{ auditCategories[cat] || 0 }})</template>
+              </option>
+            </select>
+            <button class="btn small" @click="exportBackup">{{ t('exportBackup') }}</button>
+          </span>
+        </div>
         <div v-if="!auditEntries.length" class="empty">{{ t('noRecords') }}</div>
         <table v-else>
           <thead><tr><th>{{ t('time') }}</th><th>{{ t('actor') }}</th><th>{{ t('action') }}</th><th>{{ t('target') }}</th></tr></thead>
           <tbody>
-            <tr v-for="(entry, i) in auditEntries.slice(0, 50)" :key="i">
+            <tr v-for="(entry, i) in auditEntries" :key="i">
               <td class="sub">{{ fmtDate(entry.at) }}</td>
               <td><b>{{ entry.actor }}</b></td>
               <td>{{ entry.action }}</td>
@@ -1577,6 +1618,11 @@ const app = createApp({
             </tr>
           </tbody>
         </table>
+        <div v-if="auditTotal" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 20px">
+          <span class="sub">{{ t('auditPageInfo', { p: auditPage, c: auditPageCount, n: auditTotal }) }}</span>
+          <button class="btn small" :disabled="auditPage <= 1" @click="auditGoPage(-1)">{{ t('prev') }}</button>
+          <button class="btn small" :disabled="auditPage >= auditPageCount" @click="auditGoPage(1)">{{ t('next') }}</button>
+        </div>
       </section>
     </template>
   </div>

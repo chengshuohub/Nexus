@@ -573,9 +573,54 @@ def admin_backup() -> dict:
     }
 
 
+AUDIT_CATEGORIES = ("login", "server", "user", "security", "monitor", "other")
+
+
+def _audit_category(action: str) -> str:
+    """Classify an audit action by keyword for filtered querying."""
+    a = action or ""
+    if "登录" in a:
+        return "login"
+    if "双因素" in a or "API Token" in a:
+        return "security"
+    if "服务探活" in a or "心跳监测" in a:
+        return "monitor"
+    if "用户" in a or "角色" in a or "密码" in a:
+        return "user"
+    if "服务器" in a or "Agent" in a:
+        return "server"
+    return "other"
+
+
 @app.get("/api/admin/audit")
-def admin_audit() -> list:
-    return provider.audit_log() if hasattr(provider, "audit_log") else []
+def admin_audit(page: int = 1, page_size: int = 20,
+                category: Optional[str] = None) -> dict:
+    """Paginated audit log, optionally filtered by category.
+
+    Categories: login / server / user / security / monitor / other.
+    ``categories`` counts always cover the full (unfiltered) log.
+    """
+    entries = provider.audit_log() if hasattr(provider, "audit_log") else []
+    counts = {name: 0 for name in AUDIT_CATEGORIES}
+    tagged = []
+    for entry in entries:
+        cat = _audit_category(entry.get("action", ""))
+        counts[cat] += 1
+        tagged.append({**entry, "category": cat})
+    if category and category != "all":
+        if category not in AUDIT_CATEGORIES:
+            raise HTTPException(status_code=400, detail="Unknown audit category")
+        tagged = [e for e in tagged if e["category"] == category]
+    page = max(1, page)
+    page_size = max(1, min(100, page_size))
+    start = (page - 1) * page_size
+    return {
+        "items": tagged[start:start + page_size],
+        "total": len(tagged),
+        "page": page,
+        "page_size": page_size,
+        "categories": counts,
+    }
 
 
 @app.get("/api/dashboard/trend")
