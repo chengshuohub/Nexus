@@ -96,6 +96,16 @@ class _RateLimiter:
         self.window = window_seconds
         self._hits = defaultdict(deque)
 
+    def peek(self, key: str) -> bool:
+        now = time.monotonic()
+        hits = self._hits[key]
+        while hits and hits[0] <= now - self.window:
+            hits.popleft()
+        return len(hits) < self.limit
+
+    def record(self, key: str) -> None:
+        self._hits[key].append(time.monotonic())
+
     def allow(self, key: str) -> bool:
         now = time.monotonic()
         hits = self._hits[key]
@@ -395,16 +405,19 @@ def login_for_token(
     if grant_type != "password":
         raise HTTPException(status_code=400, detail="Unsupported grant_type")
     client = request.client.host if request.client else "unknown"
-    if not _login_limiter.allow(client):
+    if not _login_limiter.peek(client):
         raise HTTPException(status_code=429, detail="Too many login attempts, try later")
     name = username.strip()
     user = provider.authenticate_user(name, password)
     if user is None:
+        _login_limiter.record(client)
         if hasattr(provider, "audit"):
             provider.audit(name, "登录失败", client)
         raise HTTPException(status_code=401, detail="Incorrect username or password")
     secret = provider.totp_secret(user["id"]) if hasattr(provider, "totp_secret") else None
     if secret and not verify_totp(secret, totp):
+        if totp.strip():
+            _login_limiter.record(client)
         if hasattr(provider, "audit"):
             provider.audit(name, "登录失败", client + " totp")
         detail = "totp code required" if not totp.strip() else "totp code incorrect"
