@@ -281,6 +281,7 @@ class PersistentVpsProvider(VpsProvider):
                 network_upload_mb_s=payload.network_upload_mb_s,
                 network_download_mb_s=payload.network_download_mb_s,
                 collected_at=now,
+                load1=float(payload.info.get("load1") or 0.0),
             )
             updated = current.model_copy(update={
                 "region": self._location_string(current.region, "未知"),
@@ -298,6 +299,7 @@ class PersistentVpsProvider(VpsProvider):
                 server_id=payload.server_id, sampled_at=now, metrics=metrics, source="agent"
             ))
             if payload.info:
+                self._record_daily_traffic(payload.server_id, payload.info, now)
                 self.store.set_metadata(
                     "agent-info:" + payload.server_id,
                     json.dumps(payload.info)[:8000],
@@ -309,6 +311,58 @@ class PersistentVpsProvider(VpsProvider):
             self._maybe_prune_history(now)
             self._maybe_lookup_location_async(updated)
             return now
+
+    def _record_daily_traffic(self, server_id: str, info: dict, now: datetime) -> None:
+        """Keep the latest cumulative rx/tx counter per day for monthly sums."""
+        try:
+            rx = float(info.get("network_rx_gb") or 0.0)
+            tx = float(info.get("network_tx_gb") or 0.0)
+        except (TypeError, ValueError):
+            return
+        if rx <= 0 and tx <= 0:
+            return
+        key = "traffic-daily:" + server_id
+        raw = self.store.get_metadata(key)
+        try:
+            days = json.loads(raw) if raw else {}
+        except ValueError:
+            days = {}
+        days[now.date().isoformat()] = {"rx": rx, "tx": tx}
+        for old in sorted(days)[:-400]:
+            del days[old]
+        self.store.set_metadata(key, json.dumps(days))
+
+    def monthly_traffic(self, server_id: str) -> Optional[list]:
+        """Monthly download/upload GB from daily cumulative counters.
+
+        Each day contributes the counter increase since the previous recorded
+        day; a counter reset (reboot) counts from zero for that day.
+        """
+        self.initialize()
+        if self.store.get_server(server_id) is None:
+            return None
+        raw = self.store.get_metadata("traffic-daily:" + server_id)
+        try:
+            days = json.loads(raw) if raw else {}
+        except ValueError:
+            days = {}
+        months = {}
+        previous = None
+        for day in sorted(days):
+            current = days[day]
+            if previous is not None:
+                month = day[:7]
+                entry = months.setdefault(month, {"month": month, "download_gb": 0.0, "upload_gb": 0.0})
+                entry["download_gb"] += max(0.0, current["rx"] - previous["rx"]) \
+                    if current["rx"] >= previous["rx"] else current["rx"]
+                entry["upload_gb"] += max(0.0, current["tx"] - previous["tx"]) \
+                    if current["tx"] >= previous["tx"] else current["tx"]
+            previous = current
+        result = [months[m] for m in sorted(months)][-12:]
+        for entry in result:
+            entry["download_gb"] = round(entry["download_gb"], 3)
+            entry["upload_gb"] = round(entry["upload_gb"], 3)
+        return result
 
     def _maybe_prune_history(self, now: datetime) -> None:
         if time.time() - self._last_prune_epoch < 3600:
@@ -452,6 +506,9 @@ class PersistentVpsProvider(VpsProvider):
                     sum(s.metrics.network_upload_mb_s for s in samples) / count, 3),
                 network_download_mb_s=round(
                     sum(s.metrics.network_download_mb_s for s in samples) / count, 3),
+                memory_used_gb=round(
+                    sum(s.metrics.memory_used_gb for s in samples) / count, 3),
+                load1=round(sum(s.metrics.load1 for s in samples) / count, 2),
             ))
         return HistoryResponse(server_id=server_id, range=range_key, points=points, source="agent")
 

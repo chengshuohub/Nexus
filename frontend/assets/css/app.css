@@ -137,3 +137,5 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .mini-card b{font-size:19px;display:block;margin:5px 0 2px}
 .mini-card small{color:var(--muted);font-size:12px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.bar-down{fill:#3b82f6}.bar-up{fill:#22c55e}
+.bar-label{fill:var(--muted);font-size:11px}

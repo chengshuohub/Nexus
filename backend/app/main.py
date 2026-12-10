@@ -28,6 +28,7 @@ from backend.app.schemas import (
     DashboardSummary,
     HistoryResponse,
     Metrics,
+    MonthlyTraffic,
     RegisterRequest,
     AgentTokenRotateRequest,
     PasswordChange,
@@ -440,6 +441,14 @@ def latest_metrics(server_id: str) -> Metrics:
     if server is None:
         raise HTTPException(status_code=404, detail="Server not found")
     return server.metrics
+
+
+@app.get("/api/servers/{server_id}/traffic/monthly", response_model=list[MonthlyTraffic])
+def server_monthly_traffic(server_id: str) -> list:
+    result = provider.monthly_traffic(server_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Server not found")
+    return result
 
 
 @app.get("/api/servers/{server_id}/metrics/history", response_model=HistoryResponse)

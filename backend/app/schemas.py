@@ -42,6 +42,7 @@ class Metrics(BaseModel):
     network_upload_mb_s: float
     network_download_mb_s: float
     collected_at: datetime
+    load1: float = 0.0
 
 
 class Server(BaseModel):
@@ -81,6 +82,14 @@ class HistoryPoint(BaseModel):
     disk_percent: float
     network_upload_mb_s: float
     network_download_mb_s: float
+    memory_used_gb: float = 0.0
+    load1: float = 0.0
+
+
+class MonthlyTraffic(BaseModel):
+    month: str
+    download_gb: float
+    upload_gb: float
 
 
 class HistoryResponse(BaseModel):

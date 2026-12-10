@@ -35,6 +35,7 @@ const app = createApp({
     let toastTimer = null;
 
     const detail = ref(null);
+    const monthly = ref([]);
     const trend = ref({ points: [], source: "empty" });
     const range = ref("1h");
 
@@ -111,6 +112,19 @@ const app = createApp({
         ? detail.value.agent_info[key] : undefined;
       return v === undefined || v === null || v === "" ? (fallback || "—") : v;
     };
+    function trafficBars() {
+      const rows = monthly.value || [];
+      const max = Math.max(0.001, ...rows.flatMap((r) => [r.download_gb, r.upload_gb]));
+      const slot = rows.length ? 600 / rows.length : 600;
+      return rows.map((r, i) => ({
+        month: r.month.slice(2),
+        x: i * slot + slot * 0.18,
+        w: Math.max(4, slot * 0.26),
+        downH: (r.download_gb / max) * 120,
+        upH: (r.upload_gb / max) * 120,
+        down: r.download_gb, up: r.upload_gb
+      }));
+    }
     async function loadDashboard() {
       const [sum, list] = await Promise.all([VpsApi.summary(), VpsApi.servers()]);
       summary.value = sum;
@@ -120,6 +134,7 @@ const app = createApp({
     async function loadDetail(id) {
       detail.value = await VpsApi.server(id);
       trend.value = await VpsApi.history(id, range.value);
+      try { monthly.value = await VpsApi.monthlyTraffic(id); } catch (_) { monthly.value = []; }
     }
     async function loadUsers() {
       users.value = await VpsApi.adminUsers();
@@ -374,9 +389,9 @@ const app = createApp({
     return {
       loading, authRequired, needsSetup, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, updatedAt, toast,
-      detail, trend, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
+      detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
       formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
-      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info,
+      ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, info, trafficBars,
       THEMES, setTheme, submitAuth, logout, openDetail, backToDashboard, openUsers,
       changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
     };
@@ -539,6 +554,35 @@ const app = createApp({
             <polyline class="chart-line line-green" :points="chartPoints('network_upload_mb_s')"/>
             <polyline class="chart-line line-blue" :points="chartPoints('network_download_mb_s')"/></svg>
           <div class="sub chart-stats">↓ {{ chartStats('network_download_mb_s', ' MB/s') }}</div></div>
+        <div class="chart-card"><h3>系统负载（1 分钟）</h3>
+          <div class="big">{{ info('load1') }}</div>
+          <div class="sub">{{ detail.cpu_cores || '—' }} 核 · 负载低于核数即健康</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-green" :points="chartArea('load1')"/>
+            <polyline class="chart-line line-green" :points="chartPoints('load1')"/></svg>
+          <div class="sub chart-stats">{{ chartStats('load1', '') }}</div></div>
+        <div class="chart-card"><h3>内存用量</h3>
+          <div class="big">{{ detail.metrics.memory_used_gb.toFixed(2) }} <small>GB</small></div>
+          <div class="sub">总量 {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
+            <polygon class="chart-area line-blue" :points="chartArea('memory_used_gb')"/>
+            <polyline class="chart-line line-blue" :points="chartPoints('memory_used_gb')"/></svg>
+          <div class="sub chart-stats">{{ chartStats('memory_used_gb', ' GB') }}</div></div>
+        <div class="chart-card" style="grid-column: span 2"><h3>每月流量</h3>
+          <div class="big" v-if="monthly.length">↓ {{ monthly[monthly.length-1].download_gb }} <small>GB 本月</small></div>
+          <div class="big" v-else>—</div>
+          <div class="sub">蓝=下载 · 绿=上传（按天累计计数，从今天开始记录）</div>
+          <svg viewBox="0 0 600 150" preserveAspectRatio="none" style="width:100%;height:150px">
+            <line x1="0" y1="40" x2="600" y2="40" class="chart-grid"/><line x1="0" y1="80" x2="600" y2="80" class="chart-grid"/><line x1="0" y1="120" x2="600" y2="120" class="chart-grid"/>
+            <g v-for="b in trafficBars()" :key="b.month">
+              <rect :x="b.x" :y="130 - b.downH" :width="b.w" :height="b.downH" rx="3" class="bar-down"><title>{{ b.month }} 下载 {{ b.down }} GB</title></rect>
+              <rect :x="b.x + b.w + 3" :y="130 - b.upH" :width="b.w" :height="b.upH" rx="3" class="bar-up"><title>{{ b.month }} 上传 {{ b.up }} GB</title></rect>
+              <text :x="b.x + b.w" y="146" text-anchor="middle" class="bar-label">{{ b.month }}</text>
+            </g>
+          </svg>
+          <div class="sub chart-stats" v-if="!monthly.length">暂无足够数据，明天起显示每月增量</div></div>
       </section>
       <section class="mini-grid">
         <div class="mini-card"><span>系统负载</span><b>{{ info('load1') }} / {{ info('load5') }} / {{ info('load15') }}</b><small>1 / 5 / 15 分钟</small></div>
