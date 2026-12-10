@@ -342,6 +342,7 @@ const app = createApp({
         rotatePassword.value = "";
         deployCommand.value = installCommand(rotateTarget.value.id, result.token);
         tokenDialog.value.showModal();
+        await refresh();
       } catch (error) { rotateError.value = error.message; }
       rotateBusy.value = false;
     }

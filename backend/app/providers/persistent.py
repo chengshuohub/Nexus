@@ -202,21 +202,29 @@ class PersistentVpsProvider(VpsProvider):
         """Issue (or rotate) the Agent token; any previous token stops working."""
         with self._lock:
             self.initialize()
-            if self.store.get_server(server_id) is None:
+            server = self.store.get_server(server_id)
+            if server is None:
                 return None
             token = secrets.token_urlsafe(32)
             self.store.set_metadata(
                 "agent:" + server_id,
                 json.dumps({"token_hash": hashlib.sha256(token.encode()).hexdigest(), "version": "1"}),
             )
+            if server.status == "online":
+                # Old token is dead: the Agent can no longer report, so the
+                # server is offline right now, not after the stale timeout.
+                self.store.update_server(server.model_copy(update={"status": "offline"}))
             return token
 
     def revoke_agent_token(self, server_id: str) -> bool:
         with self._lock:
             self.initialize()
-            if self.store.get_server(server_id) is None:
+            server = self.store.get_server(server_id)
+            if server is None:
                 return False
             self.store.delete_metadata("agent:" + server_id)
+            if server.status == "online":
+                self.store.update_server(server.model_copy(update={"status": "offline"}))
             return True
 
     def _agent_authorized(self, server_id: str, token: str) -> bool:

@@ -104,3 +104,6 @@ html[data-theme="sunset"] { --bg:#1a0d12; --bg2:#33141f; --card:rgba(64,26,36,.5
 html[data-theme="violet"] { --bg:#120826; --bg2:#22104a; --card:rgba(46,22,96,.55); --card-solid:#2e1660; --border:rgba(167,139,250,.26); --accent:#a78bfa; --accent2:#e879f9; }
 html[data-theme="rose"] { --bg:#1c0a14; --bg2:#381327; --card:rgba(74,24,50,.55); --card-solid:#4a1832; --border:rgba(251,113,133,.26); --accent:#fb7185; --accent2:#fda4af; }
 html[data-theme="graphite"] { --bg:#101114; --bg2:#1d1f24; --card:rgba(38,40,46,.6); --card-solid:#26282e; --border:rgba(209,213,219,.18); --accent:#d1d5db; --accent2:#9ca3af; }
+
+/* offline rows: metrics are stale, dim them */
+tr:has(.status.offline) td:nth-child(n+4) { opacity: .45; }
