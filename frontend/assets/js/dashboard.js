@@ -103,10 +103,44 @@ const app = createApp({
       const zh = COUNTRY_ZH[region.split("·")[0].trim()];
       return flagFor(region) + " " + region + (zh ? "（" + zh + "）" : "");
     }
+    const CITY_ZH = {
+      "Los Angeles": "洛杉矶", "San Jose": "圣何塞", "San Francisco": "旧金山",
+      "Seattle": "西雅图", "New York": "纽约", "Chicago": "芝加哥", "Dallas": "达拉斯",
+      "Houston": "休斯敦", "Phoenix": "凤凰城", "Denver": "丹佛", "Atlanta": "亚特兰大",
+      "Miami": "迈阿密", "Ashburn": "阿什本", "Virginia": "弗吉尼亚", "Oregon": "俄勒冈",
+      "Singapore": "新加坡", "Tokyo": "东京", "Osaka": "大阪", "Seoul": "首尔",
+      "Hong Kong": "香港", "Taipei": "台北", "Shanghai": "上海", "Beijing": "北京",
+      "Shenzhen": "深圳", "Guangzhou": "广州", "Jinan": "济南", "Hangzhou": "杭州",
+      "Chengdu": "成都", "Wuhan": "武汉", "Nanjing": "南京", "Tianjin": "天津",
+      "Chongqing": "重庆", "Xian": "西安", "Suzhou": "苏州", "Dongguan": "东莞",
+      "Frankfurt": "法兰克福", "London": "伦敦", "Paris": "巴黎", "Amsterdam": "阿姆斯特丹",
+      "Toronto": "多伦多", "Vancouver": "温哥华", "Sydney": "悉尼", "Melbourne": "墨尔本",
+      "Mumbai": "孟买", "Delhi": "德里", "Bangalore": "班加罗尔", "Moscow": "莫斯科",
+      "Sao Paulo": "圣保罗", "São Paulo": "圣保罗", "Madrid": "马德里", "Milan": "米兰",
+      "Zurich": "苏黎世", "Stockholm": "斯德哥尔摩", "Warsaw": "华沙", "Istanbul": "伊斯坦布尔",
+      "Hanoi": "河内", "Ho Chi Minh City": "胡志明市", "Bangkok": "曼谷",
+      "Kuala Lumpur": "吉隆坡", "Jakarta": "雅加达", "Manila": "马尼拉",
+      "Mexico City": "墨西哥城", "Buenos Aires": "布宜诺斯艾利斯", "Santiago": "圣地亚哥",
+      "Johannesburg": "约翰内斯堡", "Cairo": "开罗", "Dubai": "迪拜", "Tel Aviv": "特拉维夫",
+      "Dublin": "都柏林", "Vienna": "维也纳", "Brussels": "布鲁塞尔", "Prague": "布拉格",
+      "Copenhagen": "哥本哈根", "Lisbon": "里斯本", "Athens": "雅典", "Bucharest": "布加勒斯特",
+      "Kyiv": "基辅", "Kiev": "基辅", "Auckland": "奥克兰", "Reykjavik": "雷克雅未克",
+      "Helsinki": "赫尔辛基", "Oslo": "奥斯陆", "Budapest": "布达佩斯", "Sofia": "索非亚",
+      "Zagreb": "萨格勒布", "Belgrade": "贝尔格莱德", "Tallinn": "塔林", "Riga": "里加",
+      "Vilnius": "维尔纽斯", "Luxembourg": "卢森堡", "Bratislava": "布拉迪斯拉发",
+      "Ljubljana": "卢布尔雅那", "Fremont": "弗里蒙特", "Buffalo": "布法罗",
+      "Las Vegas": "拉斯维加斯", "Salt Lake City": "盐湖城", "Kansas City": "堪萨斯城",
+      "Minneapolis": "明尼阿波利斯", "Detroit": "底特律", "Boston": "波士顿",
+      "Philadelphia": "费城", "Washington": "华盛顿", "Charlotte": "夏洛特",
+      "Nuremberg": "纽伦堡", "Falkenstein": "法尔肯施泰因", "Helsinki ": "赫尔辛基"
+    };
     function datacenterLabel(region) {
       if (!region) return "—";
       const parts = region.split("·").map((x) => x.trim());
-      return parts.length > 1 ? parts.slice(1).join(" · ") : "—";
+      if (parts.length <= 1) return "—";
+      const city = parts.slice(1).join(" · ");
+      const zh = CITY_ZH[city];
+      return zh ? city + "（" + zh + "）" : city;
     }
     function flagFor(region) {
       if (!region) return "🌐";
