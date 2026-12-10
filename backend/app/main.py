@@ -13,14 +13,15 @@ from pathlib import Path
 from typing import AsyncIterator, Literal, Optional
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.database import dispose_engine
 from backend.app.db import DuplicateServerError
 from backend.app.providers.factory import DEFAULT_SQLITE_PATH, build_provider
 from backend.app.providers.sqlalchemy import SQLAlchemyVpsProvider
-from backend.app.auth import TOKEN_TTL_SECONDS, TokenService
+from backend.app.auth import (TOKEN_TTL_SECONDS, TokenService, generate_totp_secret,
+                              totp_uri, verify_totp)
 from backend.app.schemas import (
     AgentHeartbeat,
     AgentHeartbeatResponse,
@@ -31,6 +32,9 @@ from backend.app.schemas import (
     MonthlyTraffic,
     RegisterRequest,
     AgentTokenRotateRequest,
+    ApiTokenCreateRequest,
+    TotpDisableRequest,
+    TotpEnableRequest,
     PasswordChange,
     PasswordReset,
     RoleUpdate,
@@ -136,15 +140,28 @@ async def security_and_auth(request: Request, call_next):
     if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_API_PATHS:
         if _auth_enforced():
             user = _current_user(request)
+            api_token = None
+            if user is None and hasattr(provider, "verify_api_token"):
+                header = request.headers.get("authorization", "")
+                if header.lower().startswith("bearer "):
+                    api_token = provider.verify_api_token(header[7:].strip())
+                if api_token is not None:
+                    # Synthetic read-only identity for external API callers.
+                    user = {"id": 0, "username": "api:" + api_token["name"],
+                            "role": "viewer", "api_token": True}
             request.state.user = user
             if user is None:
                 response = JSONResponse(status_code=401, content={"detail": "Login required"})
+            elif api_token is not None and request.method not in ("GET", "HEAD"):
+                response = JSONResponse(
+                    status_code=403, content={"detail": "API token is read-only"})
             elif request.url.path.startswith("/api/admin/") and user["role"] != "admin":
                 response = JSONResponse(status_code=403, content={"detail": "Admin role required"})
             elif (
                 request.method not in ("GET", "HEAD")
                 and user["role"] == "viewer"
                 and request.url.path != "/api/auth/password"
+                and not request.url.path.startswith("/api/auth/totp")
             ):
                 response = JSONResponse(
                     status_code=403, content={"detail": "Viewer role is read-only"}
@@ -211,10 +228,17 @@ def _audit(request: Request, action: str, target: str = "") -> None:
 
 
 def _user_out(user: dict) -> UserOut:
+    totp = False
+    if hasattr(provider, "totp_secret"):
+        try:
+            totp = bool(provider.totp_secret(user["id"]))
+        except Exception:
+            totp = False
     return UserOut(
         id=user["id"], username=user["username"], role=user["role"],
         is_admin=user["role"] == "admin",
         created_at=str(user.get("created_at", "")),
+        totp_enabled=totp,
     )
 
 
@@ -333,16 +357,28 @@ def login_for_token(
     username: str = Form(...),
     password: str = Form(...),
     grant_type: str = Form(default="password"),
+    totp: str = Form(default=""),
 ) -> TokenResponse:
-    """OAuth2 resource-owner password flow."""
+    """OAuth2 resource-owner password flow, plus TOTP when the user bound it."""
     if grant_type != "password":
         raise HTTPException(status_code=400, detail="Unsupported grant_type")
     client = request.client.host if request.client else "unknown"
     if not _login_limiter.allow(client):
         raise HTTPException(status_code=429, detail="Too many login attempts, try later")
-    user = provider.authenticate_user(username.strip(), password)
+    name = username.strip()
+    user = provider.authenticate_user(name, password)
     if user is None:
+        if hasattr(provider, "audit"):
+            provider.audit(name, "登录失败", client)
         raise HTTPException(status_code=401, detail="Incorrect username or password")
+    secret = provider.totp_secret(user["id"]) if hasattr(provider, "totp_secret") else None
+    if secret and not verify_totp(secret, totp):
+        if hasattr(provider, "audit"):
+            provider.audit(name, "登录失败", client + " totp")
+        detail = "totp code required" if not totp.strip() else "totp code incorrect"
+        raise HTTPException(status_code=401, detail=detail)
+    if hasattr(provider, "audit"):
+        provider.audit(name, "登录成功", client)
     return TokenResponse(
         access_token=_tokens().issue(user),
         expires_in=TOKEN_TTL_SECONDS,
@@ -356,6 +392,75 @@ def me(request: Request) -> UserOut:
     if user is None:
         raise HTTPException(status_code=401, detail="Login required")
     return _user_out(user)
+
+
+@app.get("/api/auth/totp")
+def totp_status(request: Request) -> dict:
+    current = getattr(request.state, "user", None)
+    if not current or current.get("api_token"):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"enabled": bool(provider.totp_secret(current["id"]))}
+
+
+@app.post("/api/auth/totp/setup")
+def totp_setup(request: Request) -> dict:
+    """Generate a pending secret; it only activates after a valid code."""
+    current = getattr(request.state, "user", None)
+    if not current or current.get("api_token"):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if provider.totp_secret(current["id"]):
+        raise HTTPException(status_code=409, detail="TOTP already enabled")
+    secret = generate_totp_secret()
+    provider.set_totp_pending(current["id"], secret)
+    return {"secret": secret, "otpauth_uri": totp_uri(secret, current["username"])}
+
+
+@app.post("/api/auth/totp/enable")
+def totp_enable(payload: TotpEnableRequest, request: Request) -> dict:
+    current = getattr(request.state, "user", None)
+    if not current or current.get("api_token"):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    pending = provider.totp_pending_secret(current["id"])
+    if not pending:
+        raise HTTPException(status_code=400, detail="No pending totp setup")
+    if not verify_totp(pending, payload.code):
+        raise HTTPException(status_code=401, detail="totp code incorrect")
+    provider.enable_totp(current["id"])
+    _audit(request, "绑定双因素认证", current["username"])
+    return {"ok": True, "enabled": True}
+
+
+@app.delete("/api/auth/totp")
+def totp_disable(payload: TotpDisableRequest, request: Request) -> dict:
+    current = getattr(request.state, "user", None)
+    if not current or current.get("api_token"):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if provider.authenticate_user(current["username"], payload.password) is None:
+        raise HTTPException(status_code=401, detail="Incorrect password")
+    provider.disable_totp(current["id"])
+    _audit(request, "解绑双因素认证", current["username"])
+    return {"ok": True, "enabled": False}
+
+
+@app.post("/api/admin/api-tokens", status_code=201)
+def admin_create_api_token(payload: ApiTokenCreateRequest, request: Request) -> dict:
+    entry, token = provider.create_api_token(payload.name, _actor(request))
+    _audit(request, "生成 API Token", entry["name"])
+    return {**entry, "token": token,
+            "message": "Token shown once; store it now."}
+
+
+@app.get("/api/admin/api-tokens")
+def admin_list_api_tokens() -> list:
+    return provider.list_api_tokens()
+
+
+@app.delete("/api/admin/api-tokens/{token_id}")
+def admin_revoke_api_token(token_id: str, request: Request) -> dict:
+    if not provider.revoke_api_token(token_id):
+        raise HTTPException(status_code=404, detail="API token not found")
+    _audit(request, "撤销 API Token", token_id)
+    return {"ok": True}
 
 
 @app.post("/api/admin/users", response_model=UserOut, status_code=201)
@@ -583,6 +688,15 @@ def revoke_agent_token(server_id: str) -> dict:
     return {"id": server_id, "revoked": True}
 
 
+@app.post("/api/servers/{server_id}/agent-upgrade")
+def request_agent_upgrade(server_id: str, request: Request) -> dict:
+    """Queue a forced Agent self-update, delivered on its next heartbeat."""
+    if not hasattr(provider, "request_agent_upgrade") or not provider.request_agent_upgrade(server_id):
+        raise HTTPException(status_code=404, detail="Server not found")
+    _audit(request, "升级 Agent", server_id)
+    return {"id": server_id, "upgrade_queued": True}
+
+
 @app.post("/api/agents/heartbeat", response_model=AgentHeartbeatResponse)
 def agent_heartbeat(payload: AgentHeartbeat, request: Request) -> AgentHeartbeatResponse:
     if not hasattr(provider, "accept_agent_heartbeat"):
@@ -593,7 +707,11 @@ def agent_heartbeat(payload: AgentHeartbeat, request: Request) -> AgentHeartbeat
     collected_at = provider.accept_agent_heartbeat(payload)
     if collected_at is None:
         raise HTTPException(status_code=401, detail="Invalid Agent token or server")
-    return AgentHeartbeatResponse(server_id=payload.server_id, accepted=True, collected_at=collected_at, agent_latest_version=AGENT_LATEST_VERSION)
+    force_update = bool(
+        hasattr(provider, "consume_agent_upgrade")
+        and provider.consume_agent_upgrade(payload.server_id)
+    )
+    return AgentHeartbeatResponse(server_id=payload.server_id, accepted=True, collected_at=collected_at, agent_latest_version=AGENT_LATEST_VERSION, force_update=force_update)
 
 
 @app.get("/api/servers/{server_id}/metrics/latest", response_model=Metrics)
@@ -623,3 +741,33 @@ def server_metrics_history(
     if history is None:
         raise HTTPException(status_code=404, detail="Server not found")
     return history
+
+
+@app.get("/api/servers/{server_id}/history.csv")
+def server_history_csv(
+    server_id: str,
+    range_key: Literal["1h", "6h", "24h", "7d"] = Query(default="24h", alias="range"),
+) -> PlainTextResponse:
+    """Download downsampled history as CSV (same data as the charts)."""
+    import csv
+    import io
+
+    history = provider.get_history(server_id, range_key)
+    if history is None:
+        raise HTTPException(status_code=404, detail="Server not found")
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["timestamp", "cpu_percent", "memory_percent", "disk_percent",
+                     "memory_used_gb", "network_download_mb_s",
+                     "network_upload_mb_s", "load1"])
+    for point in history.points:
+        writer.writerow([
+            point.timestamp.isoformat(), point.cpu_percent, point.memory_percent,
+            point.disk_percent, point.memory_used_gb,
+            point.network_download_mb_s, point.network_upload_mb_s, point.load1,
+        ])
+    filename = "{}-history-{}.csv".format(server_id, range_key)
+    return PlainTextResponse(
+        buffer.getvalue(), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="{}"'.format(filename)},
+    )

@@ -110,6 +110,24 @@ class PersistentVpsProvider(VpsProvider):
         except Exception:
             pass
 
+    # -- agent upgrade requests -------------------------------------------
+    def request_agent_upgrade(self, server_id: str) -> bool:
+        """Queue a forced self-update, delivered on the next heartbeat."""
+        self.initialize()
+        if self.store.get_server(server_id) is None:
+            return False
+        self.store.set_metadata("agent-upgrade:" + server_id, "1")
+        return True
+
+    def consume_agent_upgrade(self, server_id: str) -> bool:
+        """Return and clear any queued forced-update flag for this server."""
+        self.initialize()
+        key = "agent-upgrade:" + server_id
+        if self.store.get_metadata(key):
+            self.store.set_metadata(key, "")
+            return True
+        return False
+
     def queue_alert(self, text: str) -> None:
         try:
             self.initialize()
@@ -640,7 +658,9 @@ class PersistentVpsProvider(VpsProvider):
             return
         username = os.environ.get("VPS_PANEL_ADMIN_USERNAME", "admin").strip() or "admin"
         self.initialize()
-        if self.store.get_user_by_username(username) is None:
+        # Only bootstrap when no admin exists at all; otherwise a deleted
+        # seed account would be recreated on every restart.
+        if not self.has_admin() and self.store.get_user_by_username(username) is None:
             from backend.app.auth import hash_password
 
             self.store.create_user(username, hash_password(password), "admin")
@@ -703,4 +723,98 @@ class PersistentVpsProvider(VpsProvider):
     def delete_user(self, user_id: int) -> bool:
         with self._lock:
             self.initialize()
-            return self.store.delete_user(user_id)
+            deleted = self.store.delete_user(user_id)
+            if deleted:
+                self.store.delete_metadata("totp:{}".format(user_id))
+                self.store.delete_metadata("totp-pending:{}".format(user_id))
+            return deleted
+
+    # -- TOTP two-factor (secret kept in app_metadata, no schema change) ----
+    def totp_secret(self, user_id: int) -> Optional[str]:
+        self.initialize()
+        return self.store.get_metadata("totp:{}".format(user_id)) or None
+
+    def totp_pending_secret(self, user_id: int) -> Optional[str]:
+        self.initialize()
+        return self.store.get_metadata("totp-pending:{}".format(user_id)) or None
+
+    def set_totp_pending(self, user_id: int, secret: str) -> None:
+        with self._lock:
+            self.initialize()
+            self.store.set_metadata("totp-pending:{}".format(user_id), secret)
+
+    def enable_totp(self, user_id: int) -> bool:
+        """Promote the pending secret to active; caller verified a code."""
+        with self._lock:
+            self.initialize()
+            secret = self.store.get_metadata("totp-pending:{}".format(user_id))
+            if not secret:
+                return False
+            self.store.set_metadata("totp:{}".format(user_id), secret)
+            self.store.delete_metadata("totp-pending:{}".format(user_id))
+            return True
+
+    def disable_totp(self, user_id: int) -> None:
+        with self._lock:
+            self.initialize()
+            self.store.delete_metadata("totp:{}".format(user_id))
+            self.store.delete_metadata("totp-pending:{}".format(user_id))
+
+    # -- read-only API tokens (hash only, shown once at creation) -----------
+    API_TOKEN_PREFIX = "nexus_api_"
+
+    def _api_tokens(self) -> list:
+        raw = self.store.get_metadata("api-tokens")
+        try:
+            return json.loads(raw) if raw else []
+        except ValueError:
+            return []
+
+    def create_api_token(self, name: str, created_by: str):
+        with self._lock:
+            self.initialize()
+            token = self.API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+            entry = {
+                "id": uuid.uuid4().hex[:12],
+                "name": name.strip()[:64] or "API Token",
+                "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+                "created_by": created_by,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "last_used_at": "",
+            }
+            tokens = self._api_tokens()
+            tokens.append(entry)
+            self.store.set_metadata("api-tokens", json.dumps(tokens[-50:]))
+            return entry, token
+
+    def list_api_tokens(self) -> list:
+        self.initialize()
+        return [
+            {k: v for k, v in entry.items() if k != "token_hash"}
+            for entry in reversed(self._api_tokens())
+        ]
+
+    def revoke_api_token(self, token_id: str) -> bool:
+        with self._lock:
+            self.initialize()
+            tokens = self._api_tokens()
+            kept = [e for e in tokens if e.get("id") != token_id]
+            if len(kept) == len(tokens):
+                return False
+            self.store.set_metadata("api-tokens", json.dumps(kept))
+            return True
+
+    def verify_api_token(self, token: str):
+        """Return the token entry (without hash) or None; stamps last use."""
+        if not token.startswith(self.API_TOKEN_PREFIX):
+            return None
+        self.initialize()
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        with self._lock:
+            tokens = self._api_tokens()
+            for entry in tokens:
+                if secrets.compare_digest(entry.get("token_hash", ""), digest):
+                    entry["last_used_at"] = datetime.now(timezone.utc).isoformat()
+                    self.store.set_metadata("api-tokens", json.dumps(tokens))
+                    return {k: v for k, v in entry.items() if k != "token_hash"}
+        return None

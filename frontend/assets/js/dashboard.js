@@ -28,7 +28,55 @@ const I18N = {
     login:"登录面板", createAdmin:"创建管理员账号", password:"密码",
     theme_glass:"深色玻璃", theme_minimal:"浅色极简", theme_terminal:"终端黑客", theme_bento:"Bento 卡片",
     theme_enterprise:"企业后台", theme_neumorph:"拟态柔和", theme_gradient:"渐变活力", theme_swiss:"瑞士蓝图",
-    switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方"
+    switchTheme:"切换主题", switchLang:"切换语言", viewerOnly:"该账号只能查看，不能修改或删除任何服务器。", roleViewer:"查看者（只读）", roleOperator:"操作员（可管理服务器）", roleAdmin:"管理员（全部权限）", exportBackup:"导出备份", usernamePh:"3-64 位字母、数字、_ . -", initPasswordPh:"至少 8 位，创建后告诉对方",
+    loading:"加载中…", pleaseWait:"请稍候…", cancel:"取消", saveChanges:"保存修改",
+    deployTitle:"首次部署", deploySub:"选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。",
+    deploySqlite:"SQLite 临时数据库", deploySqliteSub:"单文件存储，无需安装数据库，立即开始",
+    deployMysql:"MySQL 数据库", deployMysqlSub:"连接你已有的 MySQL 服务，数据更可靠",
+    dbHost:"主机地址", dbPort:"端口", dbName:"数据库名", testConn:"测试连接", startDeploy:"开始部署", deploying:"部署中…",
+    setupSub:"数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。",
+    loginSub:"使用你的账号登录 VPS 管理面板。账号由管理员创建，如需账号请联系管理员。",
+    createAdminEnter:"创建管理员并进入面板", loginBtn:"登录", passwordPh:"至少 8 位",
+    editServer:"编辑服务器", addServerTitle:"添加服务器", identityHint:"公网 IP、所在地区、服务商为身份信息，不可修改。",
+    serverName:"服务器名称", publicIp:"公网 IP", publicIpPh:"例如 203.0.113.10", area:"所在地区", provider:"服务商",
+    tagsLabel:"标签（逗号分隔）", expiresDate:"到期日期", price:"价格", pricePh:"如 $10.60/年", notes:"备注",
+    bulkTitle:"批量添加服务器", bulkSub:"每行一台，格式：名称 IP 服务商（服务商可省略，空格或逗号分隔）。添加后生成全部部署命令，可一次下载。",
+    bulkBtn:"批量添加", bulkBusy:"添加中…",
+    tokenTitle:"Agent 部署命令", tokenSub:"在目标服务器上粘贴执行即可（自动下载 Agent 并后台运行）。Token 仅展示一次，请下载保存：",
+    copyCmd:"复制命令", downloadSave:"下载保存", savedIt:"我已保存",
+    rotateTitle:"重置 Agent Token", rotateSub:"重置后「{name}」当前 Token 立即失效，必须把新部署命令执行到该服务器才能恢复上报。确认无误后输入你的账号密码：",
+    currentPassword:"当前账号密码", rotatePasswordPh:"输入密码确认重置", confirmRotate:"确认重置", rotating:"重置中…",
+    groupView:"分组", flatView:"平铺", ungrouped:"未分组", groupCount:"{n} 台",
+    upgradeAgent:"升级 Agent",
+    toastGenericFail:"操作没有成功，请稍后再试", toastConnOk:"连接成功，可以部署", toastConnFail:"连接失败，请检查地址、账号和密码",
+    toastDeployDone:"部署完成，接下来创建管理员账号", toastAdminCreated:"管理员账号创建成功，欢迎使用",
+    toastViewerCreated:"已创建查看账号 {name}", toastPasswordChanged:"密码已修改，下次登录请使用新密码",
+    toastPasswordReset:"已重置 {name} 的密码", toastUserDeleted:"已删除账号 {name}", toastRoleSet:"已将 {name} 设为{role}",
+    toastCopied:"部署命令已复制", toastCopyFail:"复制失败，请手动选中复制", toastBackupDone:"备份已导出",
+    toastServerUpdated:"服务器配置已更新", toastServerAdded:"服务器已添加",
+    toastBulkEmpty:"请先粘贴服务器清单", toastBulkBadFormat:"（格式不对）",
+    toastBulkAdded:"已添加 {n} 台，部署命令请下载保存", toastBulkFailed:"有 {n} 台未添加：{first}",
+    toastServerDeleted:"服务器记录已删除", toastUpgradeQueued:"已下发升级指令，Agent 下次心跳时自动升级",
+    promptCurrentPassword:"请输入当前密码", promptNewPassword:"请输入新密码（至少 8 位）",
+    promptResetPassword:"为 {name} 设置新密码（至少 8 位）", confirmDeleteUser:"确定删除账号 {name} 吗？",
+    confirmDeleteServer:"确定删除“{name}”（{host}）吗？此操作不可撤销。",
+    cpuUnknown:"CPU 型号未知", deployAgentHint:"部署 Agent 后显示硬件信息",
+    sysLoad:"系统负载", minutes:"1 / 5 / 15 分钟", processes:"进程数", running:"正在运行",
+    swapLabel:"交换空间", trafficTotal:"累计流量", sinceBoot:"（开机以来）", memAvailable:"可用内存", cached:"缓存",
+    agentVersion:"Agent 版本", agentReported:"已上报", agentOld:"旧版 Agent", agentUpgradeHint:"升级 Agent 后显示更多信息",
+    trendSimulated:"趋势为演示模拟数据", trendEmpty:"该时间范围暂无 Agent 采样记录",
+    infoPublicIp:"公网 IP", infoDatacenter:"机房位置", infoRegion:"区域", infoOs:"操作系统", infoCpuModel:"CPU 型号",
+    infoUptime:"运行时间", infoTags:"标签", infoNotes:"备注", infoCreated:"创建时间", infoExpires:"到期时间",
+    infoHostname:"主机名", infoArch:"架构", infoKernel:"内核", infoInterfaces:"网卡", infoCollected:"数据采集于",
+    totpCode:"双因素验证码", totpCodePh:"6 位动态码", totpNeeded:"该账号已绑定双因素认证，请输入动态码",
+    totpTitle:"双因素认证（TOTP）", totpOn:"已绑定，登录时需要动态码", totpOff:"未绑定，绑定后登录需额外输入动态码",
+    totpBind:"开始绑定", totpSecretHint:"用验证器 App 扫描二维码链接或手动输入密钥，然后填动态码确认：",
+    totpConfirm:"确认绑定", totpUnbind:"解绑", totpBound:"双因素认证已绑定", totpUnbound:"双因素认证已解绑",
+    apiTokenTitle:"只读 API Token", apiTokenSub:"给外部系统调用 GET 接口，写操作会被拒绝。Token 只在生成时展示一次。",
+    apiTokenName:"名称", apiTokenCreate:"生成 Token", apiTokenCreated:"Token 已生成，请立即保存（只展示一次）",
+    apiTokenRevoke:"撤销", apiTokenRevoked:"API Token 已撤销", lastUsed:"最后使用", neverUsed:"从未使用",
+    exportCsv:"导出 CSV"
+
   },
   en: {
     overview:"Overview", servers:"Servers", usersAudit:"Users & Audit", refresh:"Refresh", userMgmt:"Users",
@@ -54,7 +102,55 @@ const I18N = {
     login:"Log In", createAdmin:"Create Admin Account", password:"Password",
     theme_glass:"Dark Glass", theme_minimal:"Light Minimal", theme_terminal:"Terminal", theme_bento:"Bento Cards",
     theme_enterprise:"Enterprise", theme_neumorph:"Neumorphism", theme_gradient:"Gradient", theme_swiss:"Swiss Blueprint",
-    switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them"
+    switchTheme:"Switch theme", switchLang:"Switch language", viewerOnly:"This account can only view; it cannot modify or delete servers.", roleViewer:"Viewer (read-only)", roleOperator:"Operator (manage servers)", roleAdmin:"Admin (full access)", exportBackup:"Export backup", usernamePh:"3-64 letters, digits, _ . -", initPasswordPh:"At least 8 characters; share it with them",
+    loading:"Loading…", pleaseWait:"Please wait…", cancel:"Cancel", saveChanges:"Save changes",
+    deployTitle:"First-time setup", deploySub:"Choose how panel data is stored. SQLite works out of the box for trials and small personal use; MySQL suits long-term production.",
+    deploySqlite:"SQLite (temporary)", deploySqliteSub:"Single-file storage, no database to install, start instantly",
+    deployMysql:"MySQL database", deployMysqlSub:"Connect to your existing MySQL service for more reliable data",
+    dbHost:"Host", dbPort:"Port", dbName:"Database name", testConn:"Test connection", startDeploy:"Start setup", deploying:"Setting up…",
+    setupSub:"No admin exists in the database yet. Create the admin account first, then use it to manage your servers.",
+    loginSub:"Log in to the VPS panel with your account. Accounts are created by an admin; contact your admin if you need one.",
+    createAdminEnter:"Create admin and enter panel", loginBtn:"Log in", passwordPh:"At least 8 characters",
+    editServer:"Edit server", addServerTitle:"Add server", identityHint:"Public IP, region and provider are identity fields and cannot be changed.",
+    serverName:"Server name", publicIp:"Public IP", publicIpPh:"e.g. 203.0.113.10", area:"Region", provider:"Provider",
+    tagsLabel:"Tags (comma-separated)", expiresDate:"Expiry date", price:"Price", pricePh:"e.g. $10.60/yr", notes:"Notes",
+    bulkTitle:"Bulk add servers", bulkSub:"One per line: name IP provider (provider optional, space or comma separated). Deploy commands for all are generated for one download.",
+    bulkBtn:"Bulk add", bulkBusy:"Adding…",
+    tokenTitle:"Agent deploy command", tokenSub:"Paste and run it on the target server (downloads the Agent and runs it in the background). The token is shown once; download and save it:",
+    copyCmd:"Copy command", downloadSave:"Download", savedIt:"Saved",
+    rotateTitle:"Reset Agent token", rotateSub:"Resetting immediately invalidates the current token for “{name}”. You must run the new deploy command on that server to restore reporting. Enter your account password to confirm:",
+    currentPassword:"Current account password", rotatePasswordPh:"Enter password to confirm reset", confirmRotate:"Confirm reset", rotating:"Resetting…",
+    groupView:"Grouped", flatView:"Flat", ungrouped:"Ungrouped", groupCount:"{n} servers",
+    upgradeAgent:"Upgrade Agent",
+    toastGenericFail:"Something went wrong, please try again later", toastConnOk:"Connection OK, ready to set up", toastConnFail:"Connection failed; check host, username and password",
+    toastDeployDone:"Setup complete; next, create the admin account", toastAdminCreated:"Admin account created, welcome",
+    toastViewerCreated:"Viewer account {name} created", toastPasswordChanged:"Password changed; use the new password next login",
+    toastPasswordReset:"Password reset for {name}", toastUserDeleted:"Account {name} deleted", toastRoleSet:"{name} is now {role}",
+    toastCopied:"Deploy command copied", toastCopyFail:"Copy failed; select and copy manually", toastBackupDone:"Backup exported",
+    toastServerUpdated:"Server configuration updated", toastServerAdded:"Server added",
+    toastBulkEmpty:"Paste the server list first", toastBulkBadFormat:" (bad format)",
+    toastBulkAdded:"Added {n} servers; download the deploy commands", toastBulkFailed:"{n} servers not added: {first}",
+    toastServerDeleted:"Server record deleted", toastUpgradeQueued:"Upgrade queued; the Agent will self-update on its next heartbeat",
+    promptCurrentPassword:"Enter your current password", promptNewPassword:"Enter a new password (at least 8 characters)",
+    promptResetPassword:"Set a new password for {name} (at least 8 characters)", confirmDeleteUser:"Delete account {name}?",
+    confirmDeleteServer:"Delete “{name}” ({host})? This cannot be undone.",
+    cpuUnknown:"CPU model unknown", deployAgentHint:"Hardware info appears after the Agent is deployed",
+    sysLoad:"System load", minutes:"1 / 5 / 15 min", processes:"Processes", running:"Running",
+    swapLabel:"Swap space", trafficTotal:"Total traffic", sinceBoot:"(since boot)", memAvailable:"Available memory", cached:"Cached",
+    agentVersion:"Agent version", agentReported:"Reported", agentOld:"Old Agent", agentUpgradeHint:"Upgrade the Agent for more info",
+    trendSimulated:"Trend is simulated demo data", trendEmpty:"No Agent samples in this range",
+    infoPublicIp:"Public IP", infoDatacenter:"Datacenter", infoRegion:"Region", infoOs:"Operating system", infoCpuModel:"CPU model",
+    infoUptime:"Uptime", infoTags:"Tags", infoNotes:"Notes", infoCreated:"Created", infoExpires:"Expires",
+    infoHostname:"Hostname", infoArch:"Architecture", infoKernel:"Kernel", infoInterfaces:"Interfaces", infoCollected:"Collected at",
+    totpCode:"Two-factor code", totpCodePh:"6-digit code", totpNeeded:"This account has 2FA enabled; enter the code",
+    totpTitle:"Two-factor auth (TOTP)", totpOn:"Enabled; a code is required at login", totpOff:"Not enabled; bind to require a code at login",
+    totpBind:"Start binding", totpSecretHint:"Add the otpauth link or secret to your authenticator app, then confirm with a code:",
+    totpConfirm:"Confirm", totpUnbind:"Unbind", totpBound:"Two-factor auth enabled", totpUnbound:"Two-factor auth disabled",
+    apiTokenTitle:"Read-only API tokens", apiTokenSub:"For external systems calling GET endpoints; writes are rejected. Shown once at creation.",
+    apiTokenName:"Name", apiTokenCreate:"Create token", apiTokenCreated:"Token created; save it now (shown once)",
+    apiTokenRevoke:"Revoke", apiTokenRevoked:"API token revoked", lastUsed:"Last used", neverUsed:"Never used",
+    exportCsv:"Export CSV"
+
   }
 };
 
@@ -69,7 +165,14 @@ const app = createApp({
     const deployBusy = ref(false);
     const user = ref(null);
     const authMode = ref("login"); // login | register
-    const authForm = reactive({ username: "", password: "" });
+    const authForm = reactive({ username: "", password: "", totp: "" });
+    const needsTotp = ref(false);
+    const totpEnabled = ref(false);
+    const totpSetup = ref(null); // {secret, otpauth_uri}
+    const totpCode = ref("");
+    const apiTokens = ref([]);
+    const apiTokenName = ref("");
+    const newApiToken = ref("");
     const authError = ref("");
     const authBusy = ref(false);
     const THEMES = [
@@ -83,7 +186,7 @@ const app = createApp({
     const lang = ref(localStorage.getItem("vps-panel-lang") === "en" ? "en" : "zh");
     function t(key, vars) {
       let s = (I18N[lang.value] && I18N[lang.value][key]) || I18N.zh[key] || key;
-      if (vars) for (const k in vars) s = s.replace("{" + k + "}", vars[k]);
+      if (vars) for (const k in vars) s = s.split("{" + k + "}").join(vars[k]);
       return s;
     }
     function setLang(v) {
@@ -258,6 +361,30 @@ const app = createApp({
     const isAdmin = computed(() => user.value && user.value.role === "admin");
     const page = ref(1);
     const PAGE_SIZE = 20;
+    const groupMode = ref(localStorage.getItem("vps-panel-group") === "1");
+    function setGroupMode(v) {
+      groupMode.value = Boolean(v);
+      localStorage.setItem("vps-panel-group", groupMode.value ? "1" : "0");
+    }
+    const grouped = computed(() => {
+      const groups = new Map();
+      for (const s of filtered.value) {
+        const tags = (s.tags && s.tags.length) ? s.tags : [null];
+        for (const tag of tags) {
+          if (!groups.has(tag)) groups.set(tag, []);
+          groups.get(tag).push(s);
+        }
+      }
+      return [...groups.entries()]
+        .sort((a, b) => (a[0] === null) - (b[0] === null) || String(a[0]).localeCompare(String(b[0])))
+        .map(([tag, list]) => ({ tag, label: tag || t("ungrouped"), servers: list }));
+    });
+    async function upgradeAgent(server) {
+      try {
+        await VpsApi.upgradeAgent(server.id);
+        showToast(t("toastUpgradeQueued"));
+      } catch (error) { showToast(error.message); }
+    }
     const filtered = computed(() => servers.value.filter((s) => {
       const q = search.value.trim().toLowerCase();
       const matchQ = !q || (s.name + " " + s.host).toLowerCase().includes(q);
@@ -268,8 +395,8 @@ const app = createApp({
     }));
 
     function showToast(message) {
-      if (message && !/[\u4e00-\u9fff]/.test(message)) {
-        message = "操作没有成功，请稍后再试";
+      if (message && lang.value === "zh" && !/[\u4e00-\u9fff]/.test(message)) {
+        message = t("toastGenericFail");
       }
       toast.value = message;
       clearTimeout(toastTimer);
@@ -361,6 +488,56 @@ const app = createApp({
     async function loadUsers() {
       users.value = await VpsApi.adminUsers();
       try { auditEntries.value = await VpsApi.audit(); } catch (_) { auditEntries.value = []; }
+      try { totpEnabled.value = (await VpsApi.totpStatus()).enabled; } catch (_) {}
+      try { apiTokens.value = await VpsApi.apiTokens(); } catch (_) { apiTokens.value = []; }
+    }
+    async function startTotpBind() {
+      try { totpSetup.value = await VpsApi.totpSetup(); totpCode.value = ""; }
+      catch (error) { showToast(error.message); }
+    }
+    async function confirmTotpBind() {
+      try {
+        await VpsApi.totpEnable(totpCode.value.trim());
+        totpSetup.value = null; totpEnabled.value = true;
+        if (user.value) user.value.totp_enabled = true;
+        showToast(t("totpBound"));
+      } catch (error) { showToast(error.message === "totp" ? t("totpNeeded") : error.message); }
+    }
+    async function unbindTotp() {
+      const password = prompt(t("promptCurrentPassword"));
+      if (!password) return;
+      try {
+        await VpsApi.totpDisable(password);
+        totpEnabled.value = false;
+        if (user.value) user.value.totp_enabled = false;
+        showToast(t("totpUnbound"));
+      } catch (error) { showToast(error.message); }
+    }
+    async function createApiToken() {
+      try {
+        const created = await VpsApi.createApiToken(apiTokenName.value.trim() || "API Token");
+        newApiToken.value = created.token;
+        apiTokenName.value = "";
+        showToast(t("apiTokenCreated"));
+        await loadUsers();
+      } catch (error) { showToast(error.message); }
+    }
+    async function revokeApiToken(token) {
+      if (!confirm(t("apiTokenRevoke") + " " + token.name + "?")) return;
+      try { await VpsApi.revokeApiToken(token.id); showToast(t("apiTokenRevoked")); await loadUsers(); }
+      catch (error) { showToast(error.message); }
+    }
+    async function exportHistoryCsv() {
+      if (!detail.value) return;
+      try {
+        const csv = await VpsApi.historyCsv(detail.value.id, range.value);
+        const blob = new Blob([csv], { type: "text/csv" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = detail.value.id + "-history-" + range.value + ".csv";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } catch (error) { showToast(error.message); }
     }
     async function refresh() {
       try {
@@ -393,8 +570,8 @@ const app = createApp({
 
     async function testDeploy() {
       deployError.value = ""; deployBusy.value = true;
-      try { await VpsApi.setupTest({ ...deployForm }); showToast("连接成功，可以部署"); }
-      catch (error) { deployError.value = "连接失败，请检查地址、账号和密码"; }
+      try { await VpsApi.setupTest({ ...deployForm }); showToast(t("toastConnOk")); }
+      catch (error) { deployError.value = t("toastConnFail"); }
       deployBusy.value = false;
     }
     async function submitDeploy() {
@@ -405,7 +582,7 @@ const app = createApp({
         const status = await VpsApi.authStatus();
         needsSetup.value = Boolean(status.needs_setup);
         authRequired.value = status.auth_required;
-        showToast("部署完成，接下来创建管理员账号");
+        showToast(t("toastDeployDone"));
         if (!needsSetup.value) await loadDashboard();
       } catch (error) { deployError.value = error.message; }
       deployBusy.value = false;
@@ -422,14 +599,20 @@ const app = createApp({
           authForm.password = "";
           view.value = "dashboard";
           await loadDashboard();
-          showToast("管理员账号创建成功，欢迎使用");
+          showToast(t("toastAdminCreated"));
         } else {
-          user.value = await VpsApi.login(authForm.username.trim(), authForm.password);
-          authForm.password = "";
+          user.value = await VpsApi.login(
+            authForm.username.trim(), authForm.password, authForm.totp.trim());
+          authForm.password = ""; authForm.totp = ""; needsTotp.value = false;
           view.value = "dashboard";
           await loadDashboard();
         }
-      } catch (error) { authError.value = error.message; }
+      } catch (error) {
+        if (error.message === "totp") {
+          needsTotp.value = true;
+          authError.value = t("totpNeeded");
+        } else authError.value = error.message;
+      }
       authBusy.value = false;
     }
     function logout() {
@@ -464,34 +647,34 @@ const app = createApp({
       newUserError.value = "";
       try {
         await VpsApi.adminCreateUser(newUser.username.trim(), newUser.password);
-        showToast("已创建查看账号 " + newUser.username.trim());
+        showToast(t("toastViewerCreated", { name: newUser.username.trim() }));
         newUser.username = ""; newUser.password = "";
         await loadUsers();
       } catch (error) { newUserError.value = error.message; }
     }
     async function changeMyPassword() {
-      const current = prompt("请输入当前密码");
+      const current = prompt(t("promptCurrentPassword"));
       if (!current) return;
-      const next = prompt("请输入新密码（至少 8 位）");
+      const next = prompt(t("promptNewPassword"));
       if (!next) return;
       try {
         await VpsApi.changePassword(current, next);
-        showToast("密码已修改，下次登录请使用新密码");
+        showToast(t("toastPasswordChanged"));
       } catch (error) { showToast(error.message); }
     }
     async function resetUserPassword(target) {
-      const next = prompt("为 " + target.username + " 设置新密码（至少 8 位）");
+      const next = prompt(t("promptResetPassword", { name: target.username }));
       if (!next) return;
       try {
         await VpsApi.adminResetPassword(target.id, next);
-        showToast("已重置 " + target.username + " 的密码");
+        showToast(t("toastPasswordReset", { name: target.username }));
       } catch (error) { showToast(error.message); }
     }
     async function removeUser(target) {
-      if (!confirm("确定删除账号 " + target.username + " 吗？")) return;
+      if (!confirm(t("confirmDeleteUser", { name: target.username }))) return;
       try {
         await VpsApi.adminDeleteUser(target.id);
-        showToast("已删除账号 " + target.username);
+        showToast(t("toastUserDeleted", { name: target.username }));
         await loadUsers();
       } catch (error) { showToast(error.message); }
     }
@@ -499,7 +682,7 @@ const app = createApp({
       try {
         await VpsApi.setUserRole(target.id, role);
         target.role = role;
-        showToast("已将 " + target.username + " 设为" + ROLE_LABEL.value[role]);
+        showToast(t("toastRoleSet", { name: target.username, role: ROLE_LABEL.value[role] }));
       } catch (error) { showToast(error.message); await loadUsers(); }
     }
 
@@ -527,8 +710,8 @@ const app = createApp({
     async function copyDeploy() {
       try {
         await navigator.clipboard.writeText(deployCommand.value);
-        showToast("部署命令已复制");
-      } catch (_) { showToast("复制失败，请手动选中复制"); }
+        showToast(t("toastCopied"));
+      } catch (_) { showToast(t("toastCopyFail")); }
     }
     function downloadDeploy() {
       const blob = new Blob([deployCommand.value + "\n"], { type: "text/plain" });
@@ -547,7 +730,7 @@ const app = createApp({
         a.download = "vps-panel-backup-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         URL.revokeObjectURL(a.href);
-        showToast("备份已导出");
+        showToast(t("toastBackupDone"));
       } catch (error) { showToast(error.message); }
     }
     async function submitForm() {
@@ -562,12 +745,12 @@ const app = createApp({
       try {
         if (editing.value) {
           await VpsApi.updateServer(editing.value.id, payload);
-          showToast("服务器配置已更新");
+          showToast(t("toastServerUpdated"));
         } else {
           const created = await VpsApi.createServer(payload);
           deployCommand.value = installCommand(created.id, created.agent_token);
           tokenDialog.value.showModal();
-          showToast("服务器已添加");
+          showToast(t("toastServerAdded"));
         }
         formDialog.value.close();
         await refresh();
@@ -578,14 +761,14 @@ const app = createApp({
     const bulkBusy = ref(false);
     async function submitBulk() {
       const lines = bulkText.value.split("\n").map((l) => l.trim()).filter(Boolean);
-      if (!lines.length) { showToast("请先粘贴服务器清单"); return; }
+      if (!lines.length) { showToast(t("toastBulkEmpty")); return; }
       bulkBusy.value = true;
       const commands = [];
       const failures = [];
       for (const line of lines) {
         const parts = line.split(/[,，\t ]+/).filter(Boolean);
         const name = parts[0], host = parts[1], providerName = parts[2] || "";
-        if (!name || !host) { failures.push(line + "（格式不对）"); continue; }
+        if (!name || !host) { failures.push(line + t("toastBulkBadFormat")); continue; }
         try {
           const created = await VpsApi.createServer({ name, host, provider: providerName, tags: [], notes: "" });
           commands.push("# " + name + " (" + host + ")\n" + installCommand(created.id, created.agent_token));
@@ -597,16 +780,16 @@ const app = createApp({
       if (commands.length) {
         deployCommand.value = commands.join("\n\n");
         tokenDialog.value.showModal();
-        showToast("已添加 " + commands.length + " 台，部署命令请下载保存");
+        showToast(t("toastBulkAdded", { n: commands.length }));
       }
-      if (failures.length) showToast("有 " + failures.length + " 台未添加：" + failures[0]);
+      if (failures.length) showToast(t("toastBulkFailed", { n: failures.length, first: failures[0] }));
       await refresh();
     }
     async function removeServer(server) {
-      if (!window.confirm("确定删除“" + server.name + "”（" + server.host + "）吗？此操作不可撤销。")) return;
+      if (!window.confirm(t("confirmDeleteServer", { name: server.name, host: server.host }))) return;
       try {
         await VpsApi.deleteServer(server.id);
-        showToast("服务器记录已删除");
+        showToast(t("toastServerDeleted"));
         if (view.value === "detail") backToDashboard(); else await refresh();
       } catch (error) { showToast(error.message); }
     }
@@ -650,34 +833,36 @@ const app = createApp({
       loading, authRequired, needsSetup, needsDeploy, deployForm, deployError, deployBusy, testDeploy, submitDeploy, user, authMode, authForm, authError, authBusy, theme,
       view, summary, servers, search, statusFilter, providerFilter, tagFilter, allProviders, allTags, expiringSoon, expiryLabel, donut, flagFor, regionLabel, regionSub, datacenterLabel, dashPoints, auditEntries, updatedAt, toast,
       detail, trend, monthly, range, users, newUser, newUserError, bulkDialog, bulkText, bulkBusy, rotateDialog, rotateTarget, rotatePassword, rotateError, rotateBusy, formDialog, tokenDialog, editing, form,
-      formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount,
+      formError, deployCommand, canWrite, isAdmin, filtered, paged, page, pageCount, groupMode, setGroupMode, grouped, upgradeAgent,
       ROLE_LABEL, STATUS_LABEL, pct, meterClass, fmtDate, chartPoints, chartArea, chartStats, chartHover, chartHoverMove, chartHoverLeave, info, trafficBars,
       THEMES, setTheme, lang, t, setLang, submitAuth, logout, openDetail, backToDashboard, openUsers,
-      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh
+      changeRange, changeRole, createViewer, removeUser, changeMyPassword, resetUserPassword, copyDeploy, downloadDeploy, exportBackup, submitBulk, confirmRotate, openForm, submitForm, removeServer, rotateToken, refresh,
+      needsTotp, totpEnabled, totpSetup, totpCode, apiTokens, apiTokenName, newApiToken,
+      startTotpBind, confirmTotpBind, unbindTotp, createApiToken, revokeApiToken, exportHistoryCsv
     };
   },
   template: `
-  <div v-if="loading" class="auth-wrap"><p>加载中…</p></div>
+  <div v-if="loading" class="auth-wrap"><p>{{ t('loading') }}</p></div>
 
   <div v-else-if="needsDeploy" class="auth-wrap">
     <form class="auth-card" @submit.prevent="submitDeploy">
       <img class="auth-logo" src="/assets/logo.svg" alt="Nexus">
-      <h1>首次部署</h1>
-      <p>选择面板数据的存储方式。SQLite 临时库开箱即用，适合试用和个人小规模使用；MySQL 适合长期正式部署。</p>
+      <h1>{{ t('deployTitle') }}</h1>
+      <p>{{ t('deploySub') }}</p>
       <label class="deploy-option"><input type="radio" value="sqlite" v-model="deployForm.provider">
-        <span><b>SQLite 临时数据库</b><small>单文件存储，无需安装数据库，立即开始</small></span></label>
+        <span><b>{{ t('deploySqlite') }}</b><small>{{ t('deploySqliteSub') }}</small></span></label>
       <label class="deploy-option"><input type="radio" value="mysql" v-model="deployForm.provider">
-        <span><b>MySQL 数据库</b><small>连接你已有的 MySQL 服务，数据更可靠</small></span></label>
+        <span><b>{{ t('deployMysql') }}</b><small>{{ t('deployMysqlSub') }}</small></span></label>
       <template v-if="deployForm.provider === 'mysql'">
-        <label class="field">主机地址<input class="input" v-model="deployForm.host" required></label>
-        <label class="field">端口<input class="input" type="number" v-model.number="deployForm.port" required></label>
-        <label class="field">数据库名<input class="input" v-model="deployForm.database" required></label>
-        <label class="field">用户名<input class="input" v-model="deployForm.username" required autocomplete="username"></label>
-        <label class="field">密码<input class="input" type="password" v-model="deployForm.password" autocomplete="current-password"></label>
-        <button type="button" class="btn" :disabled="deployBusy" @click="testDeploy">测试连接</button>
+        <label class="field">{{ t('dbHost') }}<input class="input" v-model="deployForm.host" required></label>
+        <label class="field">{{ t('dbPort') }}<input class="input" type="number" v-model.number="deployForm.port" required></label>
+        <label class="field">{{ t('dbName') }}<input class="input" v-model="deployForm.database" required></label>
+        <label class="field">{{ t('username') }}<input class="input" v-model="deployForm.username" required autocomplete="username"></label>
+        <label class="field">{{ t('password') }}<input class="input" type="password" v-model="deployForm.password" autocomplete="current-password"></label>
+        <button type="button" class="btn" :disabled="deployBusy" @click="testDeploy">{{ t('testConn') }}</button>
       </template>
       <div v-if="deployError" class="form-error">{{ deployError }}</div>
-      <button class="btn primary" :disabled="deployBusy">{{ deployBusy ? '部署中…' : '开始部署' }}</button>
+      <button class="btn primary" :disabled="deployBusy">{{ deployBusy ? t('deploying') : t('startDeploy') }}</button>
     </form>
   </div>
 
@@ -686,18 +871,21 @@ const app = createApp({
       <div class="brand"><img class="brand-mark" src="/assets/logo.svg" alt="Nexus">
         <span><strong>Nexus</strong><small>INFRASTRUCTURE</small></span></div>
       <h1>{{ needsSetup ? t('createAdmin') : t('login') }}</h1>
-      <p>{{ needsSetup ? '数据库里还没有管理员，首次使用请先创建管理员账号，之后用它管理你的服务器。'
-            : '使用你的账号登录 VPS 管理面板。账号由管理员创建，如需账号请联系管理员。' }}</p>
+      <p>{{ needsSetup ? t('setupSub') : t('loginSub') }}</p>
       <form @submit.prevent="submitAuth">
-        <label class="field">用户名
-          <input class="input" v-model="authForm.username" required autocomplete="username" placeholder="3-64 位字母、数字、_ . -">
+        <label class="field">{{ t('username') }}
+          <input class="input" v-model="authForm.username" required autocomplete="username" :placeholder="t('usernamePh')">
         </label>
-        <label class="field">密码
+        <label class="field">{{ t('password') }}
           <input class="input" type="password" v-model="authForm.password" required minlength="8"
-                 :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" placeholder="至少 8 位">
+                 :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" :placeholder="t('passwordPh')">
+        </label>
+        <label class="field" v-if="needsTotp && !needsSetup">{{ t('totpCode') }}
+          <input class="input" v-model="authForm.totp" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="6" :placeholder="t('totpCodePh')">
         </label>
         <div v-if="authError" class="form-error">{{ authError }}</div>
-        <button class="btn primary" :disabled="authBusy">{{ authBusy ? '请稍候…' : (needsSetup ? '创建管理员并进入面板' : '登录') }}</button>
+        <button class="btn primary" :disabled="authBusy">{{ authBusy ? t('pleaseWait') : (needsSetup ? t('createAdminEnter') : t('loginBtn')) }}</button>
       </form>
     </div>
   </div>
@@ -768,10 +956,32 @@ const app = createApp({
             <option value="all">{{ t('allTags') }}</option>
             <option v-for="tag in allTags" :key="tag" :value="tag">{{ tag }}</option>
           </select>
+          <div class="range-group">
+            <button class="btn small" :class="{active: !groupMode}" @click="setGroupMode(false)">{{ t('flatView') }}</button>
+            <button class="btn small" :class="{active: groupMode}" @click="setGroupMode(true)">{{ t('groupView') }}</button>
+          </div>
           <button v-if="canWrite" class="btn" @click="bulkDialog.showModal()">{{ t('bulkAdd') }}</button>
           <button v-if="canWrite" class="btn primary" @click="openForm(null)">{{ t('addServer') }}</button>
         </div>
         <div v-if="!filtered.length" class="empty">{{ t('empty') }}</div>
+        <div v-else-if="groupMode" class="group-view">
+          <section v-for="g in grouped" :key="g.label" class="group-section">
+            <h3 class="group-title">{{ g.label }} <span class="sub">{{ t('groupCount', { n: g.servers.length }) }}</span></h3>
+            <div class="tile-grid">
+              <article v-for="s in g.servers" :key="s.id" class="tile clickable" @click="openDetail(s)">
+                <header><b>{{ s.name }}</b><span class="status" :class="s.status"><i></i>{{ STATUS_LABEL[s.status] }}</span></header>
+                <div class="sub">{{ s.host }} · {{ regionLabel(s.region) }}</div>
+                <div class="tile-metrics">
+                  <div><label>CPU</label><b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '—' }}</b></div>
+                  <div><label>{{ t('memory') }}</label><b>{{ s.status === 'online' ? pct(s.metrics.memory_used_gb, s.metrics.memory_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+                  <div><label>{{ t('disk') }}</label><b>{{ s.status === 'online' ? pct(s.metrics.disk_used_gb, s.metrics.disk_total_gb).toFixed(0) + '%' : '—' }}</b></div>
+                </div>
+                <div class="meter"><span :style="{width: (s.status === 'online' ? s.metrics.cpu_percent : 0) + '%'}"></span></div>
+                <footer class="sub">{{ s.cpu_cores }} vCPU · {{ s.metrics.memory_total_gb.toFixed(1) }} GB<span v-if="s.expires_at"> · ⏰ {{ expiryLabel(s) }}</span></footer>
+              </article>
+            </div>
+          </section>
+        </div>
         <div v-else-if="theme === 'bento'" class="bento-grid">
           <article v-for="s in paged" :key="s.id" class="bento-card clickable" @click="openDetail(s)">
             <header><div><div class="server-name">{{ s.name }}</div><div class="sub">{{ s.host }}</div></div>
@@ -812,7 +1022,7 @@ const app = createApp({
             <span class="status" :class="s.status"><i></i></span>
             <div class="min-main"><b>{{ s.name }}</b><span class="sub">{{ regionLabel(s.region) }}</span></div>
             <span class="sub">{{ s.host }}</span>
-            <b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : '离线' }}</b>
+            <b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(0) + '%' : t('offline') }}</b>
           </div>
         </div>
         <div v-else-if="theme === 'glass' || theme === 'gradient' || theme === 'neumorph'" class="tile-grid">
@@ -840,10 +1050,10 @@ const app = createApp({
                 <div class="sub" v-if="s.status === 'offline'">{{ t('dataAsOf') }} {{ fmtDate(s.metrics.collected_at) }}</div></td>
               <td class="hide-mobile">
                 <template v-if="s.cpu_cores > 0"><b>{{ s.cpu_cores }} vCPU</b>
-                  <div class="sub">{{ s.cpu_model || 'CPU 型号未知' }}</div>
+                  <div class="sub">{{ s.cpu_model || t('cpuUnknown') }}</div>
                   <div class="sub">{{ s.metrics.memory_total_gb.toFixed(1) }} GB · {{ s.metrics.disk_total_gb.toFixed(1) }} GB</div>
                 </template>
-                <template v-else><b>等待 Agent 上报</b><div class="sub">部署 Agent 后显示硬件信息</div></template>
+                <template v-else><b>{{ t('waitingAgent') }}</b><div class="sub">{{ t('deployAgentHint') }}</div></template>
               </td>
               <td><div class="metric"><div class="line"><b>{{ s.status === 'online' ? s.metrics.cpu_percent.toFixed(1) + '%' : '—' }}</b></div>
                 <div class="meter"><span :class="meterClass(s.metrics.cpu_percent)" :style="{width: (s.status === 'online' ? s.metrics.cpu_percent : 0) + '%'}"></span></div></div></td>
@@ -868,7 +1078,7 @@ const app = createApp({
             </tr>
           </tbody>
         </table>
-        <div v-if="pageCount > 1" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 20px">
+        <div v-if="!groupMode && pageCount > 1" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 20px">
           <span class="sub">{{ t('pageInfo', { n: filtered.length, p: page, c: pageCount }) }}</span>
           <button class="btn small" :disabled="page <= 1" @click="page--">{{ t('prev') }}</button>
           <button class="btn small" :disabled="page >= pageCount" @click="page++">{{ t('next') }}</button>
@@ -887,11 +1097,12 @@ const app = createApp({
         <div class="range-group" style="margin-left:auto">
           <button v-for="r in ['1h','6h','24h','7d']" :key="r" class="btn small"
                   :class="{active: range === r}" @click="changeRange(r)">{{ r }}</button>
+          <button class="btn small" @click="exportHistoryCsv">{{ t('exportCsv') }}</button>
         </div>
       </div>
       <section class="detail-grid">
         <div class="chart-card"><h3>{{ t('cpuUsage') }}</h3><div class="big">{{ detail.metrics.cpu_percent.toFixed(1) }}%</div>
-          <div class="sub">{{ detail.cpu_model || '等待 Agent 上报' }} · {{ detail.cpu_cores || '—' }} 核</div>
+          <div class="sub">{{ detail.cpu_model || t('waitingAgent') }} · {{ detail.cpu_cores || '—' }} {{ t('cores') }}</div>
           <div class="chart-wrap" @mousemove="chartHoverMove($event, 'cpu', [['cpu_percent','CPU','%']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-violet" :points="chartArea('cpu_percent', 100)"/>
@@ -924,7 +1135,7 @@ const app = createApp({
           <div class="sub chart-stats">↓ {{ chartStats('network_download_mb_s', ' MB/s') }}</div></div>
         <div class="chart-card"><h3>{{ t('load1') }}</h3>
           <div class="big">{{ info('load1') }}</div>
-          <div class="sub">{{ detail.cpu_cores || '—' }} 核 · 负载低于核数即健康</div>
+          <div class="sub">{{ detail.cpu_cores || '—' }} {{ t('cores') }} · {{ t('loadHint') }}</div>
           <div class="chart-wrap" @mousemove="chartHoverMove($event, 'load', [['load1','Load','']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-green" :points="chartArea('load1')"/>
@@ -932,7 +1143,7 @@ const app = createApp({
           <div class="sub chart-stats">{{ chartStats('load1', '') }}</div></div>
         <div class="chart-card"><h3>{{ t('memoryUsed') }}</h3>
           <div class="big">{{ detail.metrics.memory_used_gb.toFixed(2) }} <small>GB</small></div>
-          <div class="sub">总量 {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
+          <div class="sub">{{ t('totalGb') }} {{ detail.metrics.memory_total_gb.toFixed(1) }} GB</div>
           <div class="chart-wrap" @mousemove="chartHoverMove($event, 'memused', [['memory_used_gb','MEM',' GB']])" @mouseleave="chartHoverLeave"><svg viewBox="0 0 300 110" preserveAspectRatio="none">
             <line x1="0" y1="27" x2="300" y2="27" class="chart-grid"/><line x1="0" y1="55" x2="300" y2="55" class="chart-grid"/><line x1="0" y1="82" x2="300" y2="82" class="chart-grid"/>
             <polygon class="chart-area line-blue" :points="chartArea('memory_used_gb')"/>
@@ -940,40 +1151,41 @@ const app = createApp({
           <div class="sub chart-stats">{{ chartStats('memory_used_gb', ' GB') }}</div></div>
         </section>
       <section class="mini-grid">
-        <div class="mini-card"><span>系统负载</span><b>{{ info('load1') }} / {{ info('load5') }} / {{ info('load15') }}</b><small>1 / 5 / 15 分钟</small></div>
-        <div class="mini-card"><span>进程数</span><b>{{ info('processes') }}</b><small>正在运行</small></div>
-        <div class="mini-card"><span>Swap</span><b>{{ info('swap_used_gb', 0) }} / {{ info('swap_total_gb', 0) }} GB</b><small>交换空间</small></div>
-        <div class="mini-card"><span>累计流量</span><b>↓ {{ info('network_rx_gb', 0) }} GB</b><small>↑ {{ info('network_tx_gb', 0) }} GB（开机以来）</small></div>
-        <div class="mini-card"><span>可用内存</span><b>{{ info('memory_available_gb') }} GB</b><small>缓存 {{ info('memory_cached_gb') }} GB</small></div>
-        <div class="mini-card"><span>Agent 版本</span><b>{{ detail.agent_info && detail.agent_info.hostname ? '已上报' : '旧版 Agent' }}</b><small>{{ info('hostname', '升级 Agent 后显示更多信息') }}</small></div>
+        <div class="mini-card"><span>{{ t('sysLoad') }}</span><b>{{ info('load1') }} / {{ info('load5') }} / {{ info('load15') }}</b><small>{{ t('minutes') }}</small></div>
+        <div class="mini-card"><span>{{ t('processes') }}</span><b>{{ info('processes') }}</b><small>{{ t('running') }}</small></div>
+        <div class="mini-card"><span>Swap</span><b>{{ info('swap_used_gb', 0) }} / {{ info('swap_total_gb', 0) }} GB</b><small>{{ t('swapLabel') }}</small></div>
+        <div class="mini-card"><span>{{ t('trafficTotal') }}</span><b>↓ {{ info('network_rx_gb', 0) }} GB</b><small>↑ {{ info('network_tx_gb', 0) }} GB {{ t('sinceBoot') }}</small></div>
+        <div class="mini-card"><span>{{ t('memAvailable') }}</span><b>{{ info('memory_available_gb') }} GB</b><small>{{ t('cached') }} {{ info('memory_cached_gb') }} GB</small></div>
+        <div class="mini-card"><span>{{ t('agentVersion') }}</span><b>{{ detail.agent_info && detail.agent_info.hostname ? t('agentReported') : t('agentOld') }}</b><small>{{ info('hostname', t('agentUpgradeHint')) }}</small></div>
       </section>
       <section class="panel">
         <div class="panel-head"><h2>{{ t('instanceInfo') }}</h2>
-          <span class="sub" v-if="trend.source === 'simulated'">趋势为演示模拟数据</span>
-          <span class="sub" v-else-if="trend.source === 'empty'">该时间范围暂无 Agent 采样记录</span>
+          <span class="sub" v-if="trend.source === 'simulated'">{{ t('trendSimulated') }}</span>
+          <span class="sub" v-else-if="trend.source === 'empty'">{{ t('trendEmpty') }}</span>
           <button v-if="canWrite" class="btn small" @click="openForm(detail)">{{ t('edit') }}</button>
+          <button v-if="canWrite" class="btn small" @click="upgradeAgent(detail)">{{ t('upgradeAgent') }}</button>
           <button v-if="canWrite" class="btn small" @click="rotateToken(detail)">{{ t('resetToken') }}</button>
           <button v-if="canWrite" class="btn small danger" @click="removeServer(detail)">{{ t('del') }}</button>
         </div>
         <div class="info-list">
-          <div><div class="k">公网 IP</div><div class="v">{{ detail.host }}</div></div>
-          <div><div class="k">机房位置</div><div class="v">🏢 {{ datacenterLabel(detail.region) }}</div></div>
-          <div><div class="k">区域</div><div class="v">{{ detail.region ? regionLabel(detail.region) : '—' }}</div></div>
-          <div v-if="detail.provider"><div class="k">服务商</div><div class="v">{{ detail.provider }}</div></div>
-          <div><div class="k">操作系统</div><div class="v">{{ detail.operating_system || '等待 Agent 上报' }}</div></div>
-          <div><div class="k">CPU 型号</div><div class="v">{{ detail.cpu_model || '等待 Agent 上报' }}</div></div>
-          <div><div class="k">运行时间</div><div class="v">{{ detail.uptime }}</div></div>
-          <div v-if="detail.tags.length"><div class="k">标签</div><div class="v">{{ detail.tags.join(', ') }}</div></div>
-          <div v-if="detail.notes"><div class="k">备注</div><div class="v">{{ detail.notes }}</div></div>
-          <div><div class="k">创建时间</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
-          <div v-if="detail.expires_at"><div class="k">到期时间</div><div class="v">{{ expiryLabel(detail) }}</div></div>
-          <div v-if="detail.price"><div class="k">价格</div><div class="v">{{ detail.price }}</div></div>
-          <div><div class="k">主机名</div><div class="v">{{ info('hostname') }}</div></div>
-          <div><div class="k">架构</div><div class="v">{{ info('arch') }}</div></div>
-          <div><div class="k">内核</div><div class="v">{{ info('kernel') }}</div></div>
-          <div v-if="detail.agent_info && detail.agent_info.interfaces && detail.agent_info.interfaces.length"><div class="k">网卡</div><div class="v">{{ detail.agent_info.interfaces.join(', ') }}</div></div>
+          <div><div class="k">{{ t('infoPublicIp') }}</div><div class="v">{{ detail.host }}</div></div>
+          <div><div class="k">{{ t('infoDatacenter') }}</div><div class="v">🏢 {{ datacenterLabel(detail.region) }}</div></div>
+          <div><div class="k">{{ t('infoRegion') }}</div><div class="v">{{ detail.region ? regionLabel(detail.region) : '—' }}</div></div>
+          <div v-if="detail.provider"><div class="k">{{ t('provider') }}</div><div class="v">{{ detail.provider }}</div></div>
+          <div><div class="k">{{ t('infoOs') }}</div><div class="v">{{ detail.operating_system || t('waitingAgent') }}</div></div>
+          <div><div class="k">{{ t('infoCpuModel') }}</div><div class="v">{{ detail.cpu_model || t('waitingAgent') }}</div></div>
+          <div><div class="k">{{ t('infoUptime') }}</div><div class="v">{{ detail.uptime }}</div></div>
+          <div v-if="detail.tags.length"><div class="k">{{ t('infoTags') }}</div><div class="v">{{ detail.tags.join(', ') }}</div></div>
+          <div v-if="detail.notes"><div class="k">{{ t('infoNotes') }}</div><div class="v">{{ detail.notes }}</div></div>
+          <div><div class="k">{{ t('infoCreated') }}</div><div class="v">{{ fmtDate(detail.created_at) }}</div></div>
+          <div v-if="detail.expires_at"><div class="k">{{ t('infoExpires') }}</div><div class="v">{{ expiryLabel(detail) }}</div></div>
+          <div v-if="detail.price"><div class="k">{{ t('price') }}</div><div class="v">{{ detail.price }}</div></div>
+          <div><div class="k">{{ t('infoHostname') }}</div><div class="v">{{ info('hostname') }}</div></div>
+          <div><div class="k">{{ t('infoArch') }}</div><div class="v">{{ info('arch') }}</div></div>
+          <div><div class="k">{{ t('infoKernel') }}</div><div class="v">{{ info('kernel') }}</div></div>
+          <div v-if="detail.agent_info && detail.agent_info.interfaces && detail.agent_info.interfaces.length"><div class="k">{{ t('infoInterfaces') }}</div><div class="v">{{ detail.agent_info.interfaces.join(', ') }}</div></div>
           <div><div class="k">Python</div><div class="v">{{ info('python') }}</div></div>
-          <div><div class="k">数据采集于</div><div class="v">{{ fmtDate(detail.metrics.collected_at) }}</div></div>
+          <div><div class="k">{{ t('infoCollected') }}</div><div class="v">{{ fmtDate(detail.metrics.collected_at) }}</div></div>
         </div>
       </section>
     </template>
@@ -1019,6 +1231,42 @@ const app = createApp({
         </table>
       </section>
       <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>{{ t('totpTitle') }}</h2></div>
+        <div style="padding:18px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <span class="sub">{{ totpEnabled ? t('totpOn') : t('totpOff') }}</span>
+          <button v-if="!totpEnabled && !totpSetup" class="btn primary" @click="startTotpBind">{{ t('totpBind') }}</button>
+          <button v-if="totpEnabled" class="btn danger" @click="unbindTotp">{{ t('totpUnbind') }}</button>
+          <template v-if="totpSetup">
+            <p class="sub" style="flex-basis:100%;margin:0">{{ t('totpSecretHint') }}</p>
+            <code style="flex-basis:100%;word-break:break-all">{{ totpSetup.secret }}</code>
+            <code style="flex-basis:100%;word-break:break-all" class="sub">{{ totpSetup.otpauth_uri }}</code>
+            <input class="input" style="width:160px" v-model="totpCode" inputmode="numeric"
+                   maxlength="6" :placeholder="t('totpCodePh')">
+            <button class="btn primary" @click="confirmTotpBind">{{ t('totpConfirm') }}</button>
+          </template>
+        </div>
+      </section>
+      <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>{{ t('apiTokenTitle') }}</h2></div>
+        <div style="padding:18px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <p class="sub" style="flex-basis:100%;margin:0">{{ t('apiTokenSub') }}</p>
+          <input class="input" style="flex:1;min-width:160px" v-model="apiTokenName" :placeholder="t('apiTokenName')">
+          <button class="btn primary" @click="createApiToken">{{ t('apiTokenCreate') }}</button>
+          <code v-if="newApiToken" style="flex-basis:100%;word-break:break-all">{{ newApiToken }}</code>
+        </div>
+        <table v-if="apiTokens.length">
+          <thead><tr><th>{{ t('apiTokenName') }}</th><th>{{ t('registeredAt') }}</th><th>{{ t('lastUsed') }}</th><th>{{ t('actions') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="token in apiTokens" :key="token.id">
+              <td><b>{{ token.name }}</b><div class="sub">{{ token.created_by }}</div></td>
+              <td class="sub">{{ fmtDate(token.created_at) }}</td>
+              <td class="sub">{{ token.last_used_at ? fmtDate(token.last_used_at) : t('neverUsed') }}</td>
+              <td><button class="btn danger small" @click="revokeApiToken(token)">{{ t('apiTokenRevoke') }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="panel" style="margin-top:16px">
         <div class="panel-head"><h2>{{ t('auditLog') }}</h2><button class="btn small" @click="exportBackup">{{ t('exportBackup') }}</button></div>
         <div v-if="!auditEntries.length" class="empty">{{ t('noRecords') }}</div>
         <table v-else>
@@ -1037,66 +1285,63 @@ const app = createApp({
   </div>
 
   <dialog ref="formDialog"><div class="dialog-body">
-    <h2>{{ editing ? '编辑服务器' : '添加服务器' }}</h2><p class="hint" v-if="editing">公网 IP、所在地区、服务商为身份信息，不可修改。</p>
+    <h2>{{ editing ? t('editServer') : t('addServerTitle') }}</h2><p class="hint" v-if="editing">{{ t('identityHint') }}</p>
     <form @submit.prevent="submitForm">
-      <label class="field">服务器名称 *<input class="input" v-model="form.name" required maxlength="100"></label>
-      <label class="field">公网 IP *<input class="input" v-model="form.host" required maxlength="255" placeholder="例如 203.0.113.10" :disabled="!!editing"></label>
+      <label class="field">{{ t('serverName') }} *<input class="input" v-model="form.name" required maxlength="100"></label>
+      <label class="field">{{ t('publicIp') }} *<input class="input" v-model="form.host" required maxlength="255" :placeholder="t('publicIpPh')" :disabled="!!editing"></label>
       <template v-if="editing">
-        <label class="field">所在地区<input class="input" v-model="form.region" maxlength="100" disabled></label>
-        <label class="field">服务商<input class="input" v-model="form.provider" maxlength="100" disabled></label>
+        <label class="field">{{ t('area') }}<input class="input" v-model="form.region" maxlength="100" disabled></label>
+        <label class="field">{{ t('provider') }}<input class="input" v-model="form.provider" maxlength="100" disabled></label>
       </template>
-      <label class="field">标签（逗号分隔）<input class="input" v-model="form.tags" placeholder="production, edge"></label>
+      <label class="field">{{ t('tagsLabel') }}<input class="input" v-model="form.tags" placeholder="production, edge"></label>
       <div style="display:flex;gap:12px">
-        <label class="field" style="flex:1">到期日期<input class="input" type="date" v-model="form.expires_at"></label>
-        <label class="field" style="flex:1">价格<input class="input" v-model="form.price" maxlength="64" placeholder="如 $10.60/年"></label>
+        <label class="field" style="flex:1">{{ t('expiresDate') }}<input class="input" type="date" v-model="form.expires_at"></label>
+        <label class="field" style="flex:1">{{ t('price') }}<input class="input" v-model="form.price" maxlength="64" :placeholder="t('pricePh')"></label>
       </div>
-      <label class="field">备注<textarea class="input" v-model="form.notes" maxlength="2000" rows="3"></textarea></label>
+      <label class="field">{{ t('notes') }}<textarea class="input" v-model="form.notes" maxlength="2000" rows="3"></textarea></label>
       <div v-if="formError" class="form-error">{{ formError }}</div>
       <div class="dialog-actions">
-        <button type="button" class="btn" @click="formDialog.close()">取消</button>
-        <button class="btn primary">{{ editing ? '保存修改' : '添加服务器' }}</button>
+        <button type="button" class="btn" @click="formDialog.close()">{{ t('cancel') }}</button>
+        <button class="btn primary">{{ editing ? t('saveChanges') : t('addServerTitle') }}</button>
       </div>
     </form>
   </div></dialog>
 
   <dialog ref="tokenDialog"><div class="dialog-body">
-    <h2>Agent 部署命令</h2>
-    <p class="sub" style="margin-bottom:12px">在目标服务器上粘贴执行即可（自动下载 Agent 并后台运行）。Token 仅展示一次，请下载保存：</p>
+    <h2>{{ t('tokenTitle') }}</h2>
+    <p class="sub" style="margin-bottom:12px">{{ t('tokenSub') }}</p>
     <textarea class="input command" readonly v-model="deployCommand" rows="6"></textarea>
     <div class="dialog-actions">
-      <button class="btn" @click="copyDeploy">复制命令</button>
-      <button class="btn" @click="downloadDeploy">下载保存</button>
-      <button class="btn primary" @click="tokenDialog.close(); deployCommand = ''">我已保存</button>
+      <button class="btn" @click="copyDeploy">{{ t('copyCmd') }}</button>
+      <button class="btn" @click="downloadDeploy">{{ t('downloadSave') }}</button>
+      <button class="btn primary" @click="tokenDialog.close(); deployCommand = ''">{{ t('savedIt') }}</button>
     </div>
   </div></dialog>
 
   <!-- audit log is rendered inside users view via section below -->
 
   <dialog ref="bulkDialog"><div class="dialog-body">
-    <h2>批量添加服务器</h2>
-    <p class="sub" style="margin-bottom:12px">每行一台，格式：名称 IP 服务商（服务商可省略，空格或逗号分隔）。添加后生成全部部署命令，可一次下载。</p>
+    <h2>{{ t('bulkTitle') }}</h2>
+    <p class="sub" style="margin-bottom:12px">{{ t('bulkSub') }}</p>
     <textarea class="input command" v-model="bulkText" rows="8"
       placeholder="tokyo-1 203.0.113.10 AkileCloud&#10;tokyo-2 203.0.113.11 AkileCloud"></textarea>
     <div class="dialog-actions">
-      <button class="btn" @click="bulkDialog.close()">取消</button>
-      <button class="btn primary" :disabled="bulkBusy" @click="submitBulk">{{ bulkBusy ? '添加中…' : '批量添加' }}</button>
+      <button class="btn" @click="bulkDialog.close()">{{ t('cancel') }}</button>
+      <button class="btn primary" :disabled="bulkBusy" @click="submitBulk">{{ bulkBusy ? t('bulkBusy') : t('bulkBtn') }}</button>
     </div>
   </div></dialog>
 
   <dialog ref="rotateDialog"><div class="dialog-body">
-    <h2>重置 Agent Token</h2>
-    <p class="sub" style="margin-bottom:12px">
-      重置后「{{ rotateTarget ? rotateTarget.name : '' }}」当前 Token 立即失效，
-      必须把新部署命令执行到该服务器才能恢复上报。确认无误后输入你的账号密码：
-    </p>
+    <h2>{{ t('rotateTitle') }}</h2>
+    <p class="sub" style="margin-bottom:12px">{{ t('rotateSub', { name: rotateTarget ? rotateTarget.name : '' }) }}</p>
     <form @submit.prevent="confirmRotate">
-      <label class="field">当前账号密码
+      <label class="field">{{ t('currentPassword') }}
         <input class="input" type="password" v-model="rotatePassword" required
-               autocomplete="current-password" placeholder="输入密码确认重置"></label>
+               autocomplete="current-password" :placeholder="t('rotatePasswordPh')"></label>
       <div v-if="rotateError" class="form-error">{{ rotateError }}</div>
       <div class="dialog-actions">
-        <button type="button" class="btn" @click="rotateDialog.close()">取消</button>
-        <button class="btn danger" :disabled="rotateBusy">{{ rotateBusy ? '重置中…' : '确认重置' }}</button>
+        <button type="button" class="btn" @click="rotateDialog.close()">{{ t('cancel') }}</button>
+        <button class="btn danger" :disabled="rotateBusy">{{ rotateBusy ? t('rotating') : t('confirmRotate') }}</button>
       </div>
     </form>
   </div></dialog>

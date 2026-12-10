@@ -437,3 +437,82 @@ html[data-theme="minimal"] .role-badge.admin,html[data-theme="swiss"] .role-badg
 .chart-stats{margin-top:6px;font-size:12px}
 @media(max-width:1100px){.detail-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.detail-grid{grid-template-columns:1fr}}
+
+/* ===== 分组视图（按标签） ===== */
+.group-view{padding:6px 0 10px}
+.group-section{padding:14px 18px 4px}
+.group-section + .group-section{border-top:1px solid var(--card-border)}
+.group-title{margin:0;font-size:16px;display:flex;align-items:baseline;gap:10px}
+.group-section .tile-grid{padding:14px 0 16px}
+
+/* ===== 详情页主题差异：玻璃 / 极简 / 拟态 / 渐变 / 瑞士 ===== */
+/* 深色玻璃：两列大卡、发光标题、信息三列 */
+html[data-theme="glass"] .detail-grid{grid-template-columns:repeat(2,1fr);gap:18px}
+html[data-theme="glass"] .chart-card{border-radius:24px;padding:22px 24px;background:rgba(20,32,68,.55)}
+html[data-theme="glass"] .chart-card h3{color:var(--accent);letter-spacing:1px;text-transform:uppercase;font-size:12px}
+html[data-theme="glass"] .chart-card .big{font-size:34px;text-shadow:0 0 26px rgba(56,189,248,.5)}
+html[data-theme="glass"] .chart-card svg{height:104px}
+html[data-theme="glass"] .mini-grid{grid-template-columns:repeat(3,1fr);gap:14px}
+html[data-theme="glass"] .mini-card{border-radius:20px;text-align:center}
+html[data-theme="glass"] .info-list{grid-template-columns:repeat(3,1fr)}
+/* 浅色极简：单列阅读流、无框、细线分隔、大留白 */
+html[data-theme="minimal"] .detail-grid{grid-template-columns:1fr;gap:0}
+html[data-theme="minimal"] .chart-card{border:none;border-radius:0;box-shadow:none;background:transparent;
+  border-bottom:1px solid var(--card-border);padding:22px 4px}
+html[data-theme="minimal"] .chart-card:hover{transform:none;box-shadow:none}
+html[data-theme="minimal"] .chart-card h3{font-size:13px;font-weight:600;color:var(--text);letter-spacing:.3px}
+html[data-theme="minimal"] .chart-card .big{font-size:30px;font-weight:600}
+html[data-theme="minimal"] .chart-card svg{height:120px}
+html[data-theme="minimal"] .mini-grid{grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid var(--card-border)}
+html[data-theme="minimal"] .mini-card{border:none;border-radius:0;box-shadow:none;background:transparent;padding:16px 4px}
+html[data-theme="minimal"] .info-list{grid-template-columns:repeat(2,1fr);padding:14px 4px}
+html[data-theme="minimal"] .panel{margin-top:8px}
+/* 拟态柔和：三列软卡、内凹图表区、胶囊标题 */
+html[data-theme="neumorph"] .detail-grid{grid-template-columns:repeat(3,1fr);gap:22px}
+html[data-theme="neumorph"] .chart-card{border:none;border-radius:30px;padding:22px;
+  box-shadow:10px 10px 20px #c3c8de,-10px -10px 20px #ffffff}
+html[data-theme="neumorph"] .chart-card h3{display:inline-block;padding:4px 14px;border-radius:999px;
+  box-shadow:inset 3px 3px 6px #c3c8de,inset -3px -3px 6px #fff;color:var(--accent)}
+html[data-theme="neumorph"] .chart-card .big{font-size:30px;margin-top:10px}
+html[data-theme="neumorph"] .chart-wrap{border-radius:18px;padding:8px;
+  box-shadow:inset 5px 5px 10px #c3c8de,inset -5px -5px 10px #fff}
+html[data-theme="neumorph"] .mini-grid{grid-template-columns:repeat(3,1fr);gap:20px}
+html[data-theme="neumorph"] .mini-card{border:none;border-radius:26px;text-align:center;
+  box-shadow:8px 8px 16px #c3c8de,-8px -8px 16px #ffffff}
+html[data-theme="neumorph"] .info-list{grid-template-columns:repeat(2,1fr);gap:18px 30px}
+/* 渐变活力：四列彩色卡面、白色大数字、标题小写粗体 */
+html[data-theme="gradient"] .detail-grid{grid-template-columns:repeat(4,1fr);gap:14px}
+html[data-theme="gradient"] .detail-grid .chart-card{border:none;border-radius:26px;padding:20px;color:#fff}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(1){background:linear-gradient(140deg,#7c3aed,#4c1d95)}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(2){background:linear-gradient(140deg,#db2777,#831843)}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(3){background:linear-gradient(140deg,#f97316,#9a3412)}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(4){background:linear-gradient(140deg,#0891b2,#164e63)}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(5){background:linear-gradient(140deg,#059669,#064e3b)}
+html[data-theme="gradient"] .detail-grid .chart-card:nth-child(6){background:linear-gradient(140deg,#2563eb,#1e3a8a)}
+html[data-theme="gradient"] .chart-card h3{color:rgba(255,255,255,.85);font-weight:700}
+html[data-theme="gradient"] .chart-card .big{font-size:32px;color:#fff}
+html[data-theme="gradient"] .chart-card .sub{color:rgba(255,255,255,.75)}
+html[data-theme="gradient"] .chart-card svg{height:70px}
+html[data-theme="gradient"] .mini-grid{grid-template-columns:repeat(3,1fr)}
+html[data-theme="gradient"] .mini-card{border:none;border-radius:22px}
+html[data-theme="gradient"] .info-list{grid-template-columns:repeat(3,1fr)}
+/* 瑞士蓝图：两列硬框、编号式标题、信息四列数据表 */
+html[data-theme="swiss"] .detail-grid{grid-template-columns:repeat(2,1fr);gap:0;border:1.5px solid #111}
+html[data-theme="swiss"] .chart-card{border:none;border-right:1px solid #111;border-bottom:1px solid #111;
+  border-radius:0;box-shadow:none;padding:18px 20px}
+html[data-theme="swiss"] .chart-card:hover{transform:none;box-shadow:none}
+html[data-theme="swiss"] .chart-card h3{text-transform:uppercase;letter-spacing:2px;color:#0038ff;font-size:12px}
+html[data-theme="swiss"] .chart-card .big{font-size:40px;font-weight:800;letter-spacing:-1px;
+  font-variant-numeric:tabular-nums}
+html[data-theme="swiss"] .chart-card svg{height:96px}
+html[data-theme="swiss"] .mini-grid{grid-template-columns:repeat(6,1fr);gap:0;border:1.5px solid #111;margin-top:16px}
+html[data-theme="swiss"] .mini-card{border:none;border-right:1px solid #111;border-radius:0;box-shadow:none}
+html[data-theme="swiss"] .mini-card:last-child{border-right:none}
+html[data-theme="swiss"] .info-list{grid-template-columns:repeat(4,1fr);gap:16px 24px}
+html[data-theme="swiss"] .info-list .k{text-transform:uppercase;letter-spacing:1.2px;font-size:11px}
+@media(max-width:1100px){
+  html[data-theme="neumorph"] .detail-grid,html[data-theme="gradient"] .detail-grid{grid-template-columns:repeat(2,1fr)}
+  html[data-theme="swiss"] .mini-grid{grid-template-columns:repeat(3,1fr)}
+  html[data-theme="glass"] .mini-grid,html[data-theme="minimal"] .mini-grid,
+  html[data-theme="neumorph"] .mini-grid,html[data-theme="gradient"] .mini-grid{grid-template-columns:repeat(2,1fr)}
+}

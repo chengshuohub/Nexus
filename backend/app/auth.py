@@ -106,3 +106,43 @@ class TokenService:
             return payload
         except (ValueError, TypeError, KeyError):
             return None
+
+
+# -- TOTP two-factor (RFC 6238, stdlib only) --------------------------------
+def generate_totp_secret() -> str:
+    """160-bit base32 secret, the size authenticator apps expect."""
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def _totp_at(secret: str, counter: int) -> str:
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, counter.to_bytes(8, "big"), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code = (int.from_bytes(digest[offset:offset + 4], "big") & 0x7FFFFFFF) % 1_000_000
+    return "{:06d}".format(code)
+
+
+def verify_totp(secret: str, code: str, at: Optional[float] = None) -> bool:
+    """Accept the current 30s step plus one step either side for clock drift."""
+    code = (code or "").strip().replace(" ", "")
+    if len(code) != 6 or not code.isdigit() or not secret:
+        return False
+    counter = int((time.time() if at is None else at) // 30)
+    try:
+        return any(
+            secrets.compare_digest(_totp_at(secret, counter + delta), code)
+            for delta in (-1, 0, 1)
+        )
+    except (ValueError, TypeError):
+        return False
+
+
+def totp_uri(secret: str, username: str, issuer: str = "Nexus") -> str:
+    import urllib.parse
+
+    label = urllib.parse.quote("{}:{}".format(issuer, username))
+    query = urllib.parse.urlencode({
+        "secret": secret, "issuer": issuer, "algorithm": "SHA1",
+        "digits": 6, "period": 30,
+    })
+    return "otpauth://totp/{}?{}".format(label, query)

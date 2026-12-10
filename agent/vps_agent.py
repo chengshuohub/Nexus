@@ -357,11 +357,14 @@ def send(payload):
             with opener.open(request, timeout=30) as response:
                 body = response.read()
                 try:
-                    latest = json.loads(body).get("agent_latest_version", "")
+                    reply = json.loads(body)
+                    latest = reply.get("agent_latest_version", "")
+                    force_update = bool(reply.get("force_update"))
                 except ValueError:
                     latest = ""
-                if latest and latest != AGENT_VERSION:
-                    _self_update(opener, latest)
+                    force_update = False
+                if force_update or (latest and latest != AGENT_VERSION):
+                    _self_update(opener, latest or AGENT_VERSION)
                 return response.status
         except Exception:
             if attempt == 1:

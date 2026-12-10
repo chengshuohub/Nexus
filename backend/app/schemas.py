@@ -145,6 +145,9 @@ class AgentHeartbeatResponse(BaseModel):
     accepted: bool
     collected_at: datetime
     agent_latest_version: str = ""
+    # Set when an operator pressed "Upgrade Agent" in the panel: the Agent
+    # re-downloads itself on this heartbeat even if the version matches.
+    force_update: bool = False
 
 
 class RegisterRequest(BaseModel):
@@ -158,6 +161,7 @@ class UserOut(BaseModel):
     role: Literal["viewer", "operator", "admin"]
     is_admin: bool = False  # derived from role == "admin"
     created_at: str = ""
+    totp_enabled: bool = False
 
 
 class TokenResponse(BaseModel):
@@ -182,3 +186,15 @@ class PasswordReset(BaseModel):
 
 class AgentTokenRotateRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
+
+
+class TotpEnableRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=16)
+
+
+class TotpDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class ApiTokenCreateRequest(BaseModel):
+    name: str = Field(default="API Token", min_length=1, max_length=64)
